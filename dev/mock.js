@@ -41,6 +41,7 @@ add("sensor.bat", run ? 81 : 100, { device_class: "battery" });
 add("binary_sensor.c", run ? "on" : "off", {}, "in_cleaning");
 add("binary_sensor.ws", "off", {}, "water_shortage");
 add("switch.dnd", "on", {}, "dnd_switch");
+add("time.dnd_start", "22:00:00", {}, "dnd_start_time"); add("time.dnd_end", "08:00:00", {}, "dnd_end_time");
 for (const n of local ? ["Nettoyage complet", "Après les repas"] : ["Full clean", "After meals"]) add(`button.${n.length}`, "unknown", { friendly_name: `Qrevo Curv 2 Flow ${n}` });
 add("sensor.de", "ok", {}, "dock_error", "d2"); add("sensor.st", 30, {}, "strainer_time_left", "d2"); add("sensor.dl", 0, {}, "mop_drying_remaining_time", "d2");
 add("binary_sensor.cb", bad ? "on" : "off", {}, "clean_box_empty", "d2"); add("binary_sensor.db", "off", {}, "dirty_box_full", "d2"); add("binary_sensor.dr", "off", {}, "mop_drying_status", "d2");
@@ -58,6 +59,7 @@ const hass = {
     if (service === "get_maps") return { response: { [V]: { maps: floors.map((f, flag) => ({ flag, name: f.floor, rooms: f.names })) } } };
     if (service === "get_vacuum_current_position") { k++; const s = floors[0].start ?? { x: 27200, y: 24600 }; return { response: { [V]: { x: s.x + 250 * k, y: s.y } } }; }
     calls.push([domain, service, data, target]);
+    if (service === "set_value" && domain === "time") { states[target.entity_id] = { ...states[target.entity_id], state: data.time }; card.hass = { ...hass, states: { ...states } }; hass.states = states; }
     if (service === "select_option") { states[target.entity_id] = { ...states[target.entity_id], state: data.option }; card.hass = { ...hass, states: { ...states } }; hass.states = states; }
   },
 };

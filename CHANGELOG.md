@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.12.0...v0.13.0) (2026-12-16)
+
+
+### Features
+
+* keep idle energy lines in their colour, faded ([#58](https://github.com/Aarklendoia/ha-lifelike-cards/issues/58)) ([35abd44](https://github.com/Aarklendoia/ha-lifelike-cards/commit/35abd4418ef1f6871b5b542b74a386bbfdc0ee48))
+* turn the energy card vertical on narrow screens ([#55](https://github.com/Aarklendoia/ha-lifelike-cards/issues/55)) ([f3e592d](https://github.com/Aarklendoia/ha-lifelike-cards/commit/f3e592d8845c0b2287a013c25e62e5f3847538eb)), refs [#54](https://github.com/Aarklendoia/ha-lifelike-cards/issues/54)
+
 ## [0.12.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.11.0...v0.12.0) (2026-12-16)
 
 

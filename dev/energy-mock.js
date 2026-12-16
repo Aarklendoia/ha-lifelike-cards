@@ -141,6 +141,6 @@ const hass = {
   },
 };
 const card = (window.card = document.createElement("lifelike-energy-card"));
-card.setConfig({ type: "custom:lifelike-energy-card", car: { name: "Hatchback", battery: "sensor.car_battery", range: "sensor.car_range", plugged: "binary_sensor.car_plug", power: "sensor.charger_power" } });
+card.setConfig({ type: "custom:lifelike-energy-card", solar: { peak: 4800 }, car: { name: "Hatchback", battery: "sensor.car_battery", range: "sensor.car_range", plugged: "binary_sensor.car_plug", power: "sensor.charger_power" } });
 card.hass = hass;
 document.body.append(card);

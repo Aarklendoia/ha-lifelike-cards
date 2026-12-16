@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../core/styles";
 import { known, label, moreInfo, num, registerCard, type HassEntity, type HomeAssistant } from "../core/ha";
 import { language, translate, type Key } from "./localize";
-import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiFire, mdiHomeOutline, mdiSolarPowerVariant, mdiTransmissionTower, mdiWater } from "@mdi/js";
+import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiFactory, mdiFire, mdiHomeOutline, mdiLeaf, mdiSolarPowerVariant, mdiTransmissionTower, mdiWater } from "@mdi/js";
 import { deviceIcon, type Kind } from "./icons";
 import { along, currencySymbols, dotMotion, forecastBetween, spans, split, toLitresPerMinute, toWatts, topConsumers, type Split } from "./flows";
 
@@ -40,20 +40,20 @@ const EXPORT = "#9b6bd6", CHARGE = "#d0608e";
 
 type Point = [number, number];
 type Path = [d: string, length: number];
-/** Where the nodes sit and the lines between the sources, for each layout. */
-interface Layout { x: number; width: number; solar: Point; grid: Point; battery: Point; home: Point; water: Point; gas: Point; solarHome: Path; solarBattery: Path; solarGrid: Path; gridHome: Path; gridBattery: Path; batteryHome: Path }
+/** Where the nodes sit and the lines between the sources, for each layout; carbon is where the grid ring's legend starts. */
+interface Layout { x: number; width: number; solar: Point; grid: Point; battery: Point; home: Point; water: Point; gas: Point; carbon: Point; solarHome: Path; solarBattery: Path; solarGrid: Path; gridHome: Path; gridBattery: Path; batteryHome: Path }
 /** A consumer drawn in the scene, and where it goes. */
 interface Row { n: Node; name: string; w?: number; car?: boolean }
 interface Placed { r: Row; x: number; y: number; left: boolean; d: string; length: number }
 /** Wide: the sources left of the house, the consumers in a column on its right. */
 const WIDE: Layout = {
-  x: 0, width: 720, solar: [210, 70], grid: [86, 230], battery: [210, 390], home: [360, 230], water: [360, 68], gas: [360, 392],
+  x: 0, width: 720, solar: [210, 70], grid: [86, 230], carbon: [44, 300], battery: [210, 390], home: [360, 230], water: [360, 68], gas: [360, 392],
   solarHome: ["M226 113 Q226 214 306 214", 146], solarBattery: ["M210 116 L210 344", 228], solarGrid: ["M194 113 Q194 214 129 214", 135],
   gridHome: ["M132 230 L304 230", 172], gridBattery: ["M129 246 Q194 246 194 347", 135], batteryHome: ["M226 347 Q226 246 306 246", 146],
 };
 /** Narrow: turned a quarter, the grid on top and the consumers in two columns under the house. */
 const TALL: Layout = {
-  x: -6, width: 452, solar: [360, 190], grid: [220, 70], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
+  x: -6, width: 452, solar: [360, 190], grid: [220, 70], carbon: [276, 58], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
   solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M317 174 Q236 174 236 113", 120],
   gridHome: ["M220 116 L220 274", 158], gridBattery: ["M204 113 Q204 174 123 174", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
 };
@@ -532,7 +532,7 @@ export class EnergyCard extends LitElement {
       ${link(hasBattery, L.batteryHome, f.batteryToHome, BATTERY)}
       ${placed.map((p) => this.flow(p.d, p.length, p.r.w, p.r.car ? CAR : USE))}
       ${hasSolar ? this.renderSolar(solar, L.solar) : nothing}
-      ${hasGrid ? this.renderGrid(grid, L.grid) : nothing}
+      ${hasGrid ? this.renderGrid(grid, L.grid, L.carbon) : nothing}
       ${this.renderFluid("water", L.water, L.home)}
       ${this.renderFluid("gas", L.gas, L.home)}
       ${this.renderHome(home, f, L.home)}
@@ -626,7 +626,7 @@ export class EnergyCard extends LitElement {
     return share < 0.1 ? "production_low" : share < 0.4 ? "production_moderate" : share < 0.75 ? "production_good" : "production_high";
   }
 
-  private renderGrid(w: number | undefined, [cx, cy]: Point) {
+  private renderGrid(w: number | undefined, [cx, cy]: Point, legend: Point) {
     const exporting = w !== undefined && w < -5;
     // Ringed with the grid's low-carbon and fossil shares when they are known.
     const fossil = num(this.hass!.states[this.carbon().fossil ?? ""]);
@@ -636,7 +636,16 @@ export class EnergyCard extends LitElement {
       ${this.face("grid", cx, cy, 46, mdiTransmissionTower, cy - 38, 16)}
       <text x=${cx} y=${cy - 8} class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
       <text x=${cx} y=${cy + 7} class="lbl small" text-anchor="middle" style="fill:${EXPORT}">${this.today.exported !== undefined ? `← ${this.kwh(this.today.exported, 1)} kWh` : ""}</text>
-      <text x=${cx} y=${cy + 27} class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>`);
+      <text x=${cx} y=${cy + 27} class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>
+      ${fossil !== undefined ? this.carbonLegend(fossil, legend) : nothing}`);
+  }
+
+  /** What the grid's ring means: a leaf for its low-carbon share, a factory for its fossil share. */
+  private carbonLegend(fossil: number, [x, y]: Point) {
+    const line = (icon: string, color: string, share: number, key: Key, dy: number) => svg`
+      <path d=${icon} transform=${`translate(${x} ${y + dy - 12}) scale(${14 / 24})`} style=${`fill:${color}`}></path>
+      <text x=${x + 19} y=${y + dy} class="lbl small"><tspan style=${`fill:${color}`} font-weight="600">${Math.round(share)} %</tspan> ${this.t(key).toLowerCase()}</text>`;
+    return svg`<g class="legend">${line(mdiLeaf, LOW_CARBON, 100 - fossil, "low_carbon", 0)}${line(mdiFactory, FOSSIL, fossil, "fossil", 19)}</g>`;
   }
 
   /** The house, ringed with where its power comes from right now. */

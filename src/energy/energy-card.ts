@@ -275,7 +275,7 @@ export class EnergyCard extends LitElement {
       const e = id ? this.hass!.states[id] : undefined;
       if (!e) return nothing;
       const c = known(e) ? e.state : "unknown";
-      return html`<span class="tempo"><span class="dot" style="background:${COLOR[c] ?? "transparent"}"></span>${this.t(key)} <b>${this.t(`color_${COLOR[c] ? c : "unknown"}` as Key)}</b>${withPrice && known(price) ? html` · ${label(this.hass!, price!)} ${price!.attributes.unit_of_measurement ?? ""}` : nothing}</span>`;
+      return html`<span class="tempo"><span class="dot" style="background:${COLOR[c] ?? "transparent"}"></span>${this.t(key)} <b>${this.t(`color_${COLOR[c] ? c : "unknown"}` as Key)}</b>${withPrice && known(price) ? html` · ${label(this.hass!, price!)}` : nothing}</span>`;
     };
     const red = this.hass!.states[this.tp.red_days_left ?? ""], white = this.hass!.states[this.tp.white_days_left ?? ""];
     return html`<div class="head">
@@ -554,7 +554,7 @@ export class EnergyCard extends LitElement {
       title = this.t("grid"); main = `${this.power(w === undefined ? undefined : Math.abs(w))} ${w !== undefined && w < -5 ? this.t("exporting") : this.t("importing")}`; info = src?.stat_rate;
       body = html`<div class="sums">
         <div><div class="muted small">${this.t("grid_today")}</div><div class="num">${this.kwh(this.today.grid, 1)} kWh</div>${this.today.cost !== undefined ? html`<div class="muted small">${this.money(this.today.cost)}</div>` : nothing}</div>
-        ${known(price) ? html`<div><div class="muted small">${this.t("price_now")}</div><div class="num">${label(this.hass!, price!)}</div><div class="muted small">${price!.attributes.unit_of_measurement ?? ""}</div></div>` : nothing}
+        ${known(price) ? html`<div><div class="muted small">${this.t("price_now")}</div><div class="num">${label(this.hass!, price!)}</div></div>` : nothing}
       </div>`;
     } else if (n === "battery") {
       const b = this.sources("battery")[0];
@@ -572,7 +572,7 @@ export class EnergyCard extends LitElement {
       settings = this.controls(car.battery);
       const range = s[car.range ?? ""], plug = s[car.plugged ?? ""];
       body = html`<div class="sums">
-        ${known(range) ? html`<div><div class="muted small">${this.shortName(car.range!)}</div><div class="num">${label(this.hass!, range!)} ${range!.attributes.unit_of_measurement ?? ""}</div></div>` : nothing}
+        ${known(range) ? html`<div><div class="muted small">${this.shortName(car.range!)}</div><div class="num">${label(this.hass!, range!)}</div></div>` : nothing}
         ${plug ? html`<div><div class="muted small">${this.shortName(car.plugged!)}</div><div class="num">${label(this.hass!, plug)}</div></div>` : nothing}
         ${car.power ? html`<div><div class="muted small">${this.t("power_now")}</div><div class="num">${this.power(this.watts(car.power))}</div></div>` : nothing}
       </div>`;

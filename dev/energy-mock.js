@@ -86,7 +86,8 @@ for (const d of [0, 1]) for (let h = 8; h <= 17; h++) wh[iso(day.getTime() + d *
 const calls = (window.calls = []);
 const hass = {
   states, entities, devices, themes: { darkMode: q.has("dark") }, locale: { language: q.get("lang") ?? "en" }, user: { is_admin: !q.has("user") },
-  formatEntityState: (e, s = e.state) => s,
+  // Like Home Assistant, the formatted state carries the unit.
+  formatEntityState: (e, s = e.state) => (e.attributes.unit_of_measurement ? `${s} ${e.attributes.unit_of_measurement}` : s),
   async callWS(msg) {
     if (msg.type === "energy/get_prefs") return prefs;
     if (msg.type === "energy/solar_forecast") return { fc: { wh_hours: wh } };

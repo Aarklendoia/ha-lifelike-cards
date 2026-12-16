@@ -1,0 +1,86 @@
+name: Test feedback
+description: Tell what works, what does not, or what is missing with your robot.
+title: "[Test] "
+labels: ["test feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing the card! A short report already helps: something drawn wrong, a wrong value, a missing option.
+        Paste no token, password or public IP address. A map screenshot shows your floor plan: blur it if you prefer.
+
+  - type: input
+    id: model
+    attributes:
+      label: Robot and dock
+      description: Model as shown in the Roborock app.
+      placeholder: "Qrevo Curv 2 Flow with its multifunction dock"
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Card (shown in HACS) and Home Assistant.
+      placeholder: "card 0.1.0, HA 2026.12.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: floors
+    attributes:
+      label: Floors
+      options:
+        - One map
+        - Several maps (floors)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: areas
+    attributes:
+      label: Parts tested
+      description: Tick what you tried, even if everything works.
+      options:
+        - label: Header (status, battery, last clean)
+        - label: 2D map (rooms, walls, furniture, rugs, dock, path)
+        - label: 3D map
+        - label: Room cleaning (order, passes)
+        - label: Zones
+        - label: Go to a point
+        - label: Several floors (switching, cleaning another floor)
+        - label: Live robot while cleaning
+        - label: Settings (mode, suction, water flow, route, do not disturb)
+        - label: Dock (tanks, washing, drying, emptying)
+        - label: Routines
+        - label: Maintenance
+        - label: Phone display
+
+  - type: textarea
+    id: works
+    attributes:
+      label: What works well
+      placeholder: Optional, but it helps to know what not to break.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+      description: What you expected, what you see instead. Attach a screenshot if you can (drag and drop here).
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Card configuration
+      description: In the card editor, "Show code editor", then copy the YAML.
+      render: yaml
+
+  - type: textarea
+    id: states
+    attributes:
+      label: State of the entities involved
+      description: Optional. For a wrong value, the entity state from Developer tools > States (for example the map image's rooms attribute).
+      render: text

@@ -2,3 +2,4 @@ node_modules/
 dist/
 # Real floor plans and manufacturer pictures: never in the public repository.
 dev/local/
+.mcp.json

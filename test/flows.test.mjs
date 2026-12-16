@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({ entryPoints: ["src/energy/flows.ts"], bundle: true, format: "esm", write: false });
-const { toWatts, topConsumers, along, spans, forecastBetween, currencySymbols } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
+const { toWatts, topConsumers, along, spans, forecastBetween, currencySymbols, dotMotion, split } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 test("powers in watts", () => {
   assert.equal(toWatts(0.474, "kW"), 474);
@@ -52,4 +52,27 @@ test("currency codes become symbols", () => {
   assert.equal(currencySymbols("0.25 USD/kWh", "en"), "0.25 $/kWh");
   assert.equal(currencySymbols("12 kWh", "fr"), "12 kWh");
   assert.equal(currencySymbols("1 ZZZ/kWh", "fr"), "1 ZZZ/kWh");
+});
+
+test("dots move faster with more power", () => {
+  const slow = dotMotion(100, 120), fast = dotMotion(4000, 120);
+  assert.ok(fast.dur < slow.dur);
+  assert.ok(fast.r > slow.r);
+  assert.equal(dotMotion(-4000, 120).dur, fast.dur);
+  assert.equal(dotMotion(1000, 60).count, 1);
+  assert.equal(dotMotion(1000, 200).count, 2);
+  assert.equal(dotMotion(1000, 120).dur * 4 % 1, 0);
+});
+
+test("each source's power goes where it really goes", () => {
+  // Sunny day: 3 kW of sun, the battery takes 1 kW, 500 W go out to the grid.
+  assert.deepEqual(split(3000, -500, -1000), { solarToHome: 1500, solarToBattery: 1000, solarToGrid: 500, gridToHome: 0, gridToBattery: 0, batteryToHome: 0, batteryToGrid: 0 });
+  // Night charge: no sun, the battery takes 2.4 kW from a 4.3 kW import.
+  assert.deepEqual(split(0, 4300, -2400), { solarToHome: 0, solarToBattery: 0, solarToGrid: 0, gridToHome: 1900, gridToBattery: 2400, batteryToHome: 0, batteryToGrid: 0 });
+  // Evening: the battery covers the house with a little import.
+  assert.deepEqual(split(0, 200, 800), { solarToHome: 0, solarToBattery: 0, solarToGrid: 0, gridToHome: 200, gridToBattery: 0, batteryToHome: 800, batteryToGrid: 0 });
+  // The sun is not enough to charge the battery: the rest comes from the grid.
+  assert.deepEqual(split(400, 1600, -1000), { solarToHome: 0, solarToBattery: 400, solarToGrid: 0, gridToHome: 1000, gridToBattery: 600, batteryToHome: 0, batteryToGrid: 0 });
+  // Unknown meters count as zero.
+  assert.equal(split(undefined, 700, undefined).gridToHome, 700);
 });

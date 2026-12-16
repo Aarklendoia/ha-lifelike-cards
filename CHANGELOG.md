@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.6.1...v0.6.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* slow the dots and narrow their speed range ([#32](https://github.com/Aarklendoia/ha-lifelike-cards/issues/32)) ([6ffa57b](https://github.com/Aarklendoia/ha-lifelike-cards/commit/6ffa57b3be490310b1556e993122c9fa46c2d1ed)), refs [#31](https://github.com/Aarklendoia/ha-lifelike-cards/issues/31)
+
 ## [0.6.1](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.6.0...v0.6.1) (2026-12-16)
 
 

@@ -1,7 +1,7 @@
 # Lifelike Cards
 
 Home Assistant dashboard cards that look like your actual devices: their real picture, and everything they can do.
-First card: **Roborock** (designed around a Qrevo Curv 2 Flow).
+Cards: **Roborock** (designed around a Qrevo Curv 2 Flow) and **Energy** (the house's energy, with Tempo Planner).
 
 ## Roborock card
 
@@ -88,6 +88,36 @@ the new list. Both name a map's image after the map: a renamed map gets new imag
 old ones, as well as those of a deleted map. It takes an administrator account. The commands come from [LocalRock](https://github.com/DonSidro/LocalRock),
 which recorded them from the Roborock app.
 
+## Energy card
+
+<p align="center">
+  <img src="docs/energy-light.png" alt="Energy card, light theme, a sunny afternoon" width="420">
+  <img src="docs/energy-dark.png" alt="Energy card, dark theme, during a planned night" width="420">
+</p>
+
+- **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car.
+- **Nothing to list**: the card reads the grid, solar, battery and devices from the **Energy dashboard**'s settings.
+- **The battery as installed**: the inverter, then each pack with its own charge.
+- **Tap a device** for its details in the side panel: battery packs (charge, health, cycles, temperature), the device's settings (numbers, switches, selects), the solar forecast by hour, today's grid energy and cost, every consumer of the house.
+- With [**Tempo Planner**](https://github.com/Aarklendoia/ha-tempo-planner): today's and tomorrow's Tempo colours, **tonight's plan** (battery, car, dishwasher) with its live progress against the plan, and **load shedding**.
+
+### Configuration
+
+```yaml
+type: custom:lifelike-energy-card
+consumers: 4          # biggest consumers drawn (default 4)
+car:                  # optional: read from Tempo Planner when left out (admins)
+  name: Scenic
+  battery: sensor.car_battery
+  range: sensor.car_range
+  plugged: binary_sensor.car_plugged
+  power: sensor.charger_power
+images:               # optional pictures in place of the drawings
+  battery: /local/lifelike-cards/battery.webp
+```
+
+`images` takes `solar`, `grid`, `home`, `battery` and `car`.
+
 ## Development
 
 ```sh
@@ -98,3 +128,4 @@ npm run typecheck && npm test && npm run build
 `dev/index.html` is a test bench that runs without Home Assistant (`python3 -m http.server`, then `/dev/`).
 It reads real maps from `dev/local/`, a folder ignored by git, or else the made-up home of `dev/demo/` (add `?demo` to force it;
 `node dev/demo/generate.mjs` redraws it). The screenshots above come from that made-up home.
+`dev/energy.html` does the same for the energy card, with a made-up house (`?night`, `?red`, `?dark`, `?lang=fr`, `?user`).

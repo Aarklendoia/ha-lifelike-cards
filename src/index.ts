@@ -1,4 +1,4 @@
 import "./roborock/roborock-card";
 
-const VERSION = "0.3.0"; // x-release-please-version
+const VERSION = "0.4.0"; // x-release-please-version
 console.info(`%c LIFELIKE-CARDS %c ${VERSION} `, "color:#fff;background:#3b6ea8;font-weight:700", "color:#3b6ea8");

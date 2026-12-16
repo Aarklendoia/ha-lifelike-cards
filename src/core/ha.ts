@@ -7,7 +7,7 @@ export interface HassEntity {
 }
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
-  entities?: Record<string, { entity_id: string; device_id?: string; platform?: string; translation_key?: string; entity_category?: string | null; hidden?: boolean }>;
+  entities?: Record<string, { entity_id: string; device_id?: string; platform?: string; translation_key?: string; entity_category?: string | null; hidden?: boolean; icon?: string | null }>;
   devices?: Record<string, { id: string; name?: string; name_by_user?: string | null; primary_config_entry?: string | null; via_device_id?: string | null }>;
   themes?: { darkMode?: boolean };
   locale?: { language: string };

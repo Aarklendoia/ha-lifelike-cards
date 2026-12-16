@@ -3,7 +3,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../core/styles";
 import { known, label, moreInfo, num, registerCard, type HassEntity, type HomeAssistant } from "../core/ha";
 import { language, translate, type Key } from "./localize";
-import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiFaucet, mdiFire, mdiHomeOutline, mdiPowerPlugOutline, mdiSolarPowerVariant, mdiStove, mdiTransmissionTower, mdiWater, mdiWeatherPouring } from "@mdi/js";
+import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiFire, mdiHomeOutline, mdiSolarPowerVariant, mdiTransmissionTower, mdiWater, mdiWeatherPouring } from "@mdi/js";
+import { deviceIcon, type Kind } from "./icons";
 import { along, currencySymbols, dotMotion, forecastBetween, spans, split, toLitresPerMinute, toWatts, topConsumers, type Split } from "./flows";
 
 export interface EnergyCardConfig {
@@ -28,8 +29,8 @@ const MINUTE = 60000;
 const SOLAR = "#e8a33d", GRID = "#4a8fd4", BATTERY = "#2e9e6b", CAR = "#3b82c4", USE = "#e07a4f";
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {
-  water: { sources: ["#2f86c9", "#3fb0a8", "#7a9fd8", "#2b6f9e"], use: "#5aa9e6", icon: mdiWater, device: mdiFaucet },
-  gas: { sources: ["#b06ad0", "#d0883a", "#8a6ad0", "#c45f8f"], use: "#c08ad8", icon: mdiFire, device: mdiStove },
+  water: { sources: ["#2f86c9", "#3fb0a8", "#7a9fd8", "#2b6f9e"], use: "#5aa9e6", icon: mdiWater },
+  gas: { sources: ["#b06ad0", "#d0883a", "#8a6ad0", "#c45f8f"], use: "#c08ad8", icon: mdiFire },
 };
 /** A charge's colour: red when low, amber when middling, green otherwise. */
 const level = (v?: number) => (v === undefined ? "var(--secondary-text-color)" : v < 15 ? "#c0392b" : v < 40 ? "#e8a33d" : "#2e9e6b");
@@ -407,6 +408,13 @@ export class EnergyCard extends LitElement {
       })}`;
   }
 
+  /** A consumer's icon: the one set on its entity in Home Assistant, otherwise one guessed from its name. */
+  private deviceGlyph(id: string | undefined, name: string, kind: Kind, cx: number, cy: number) {
+    const own = id ? this.hass?.entities?.[id]?.icon : undefined;
+    if (own) return svg`<foreignObject x=${cx - 12} y=${cy - 12} width="24" height="24"><ha-icon icon=${own} class="glyph"></ha-icon></foreignObject>`;
+    return svg`<path d=${deviceIcon(name, kind)} transform=${`translate(${cx - 12} ${cy - 12})`} class="icon"></path>`;
+  }
+
   /** The node's picture from the `images` option, cut to its circle, or its icon. */
   private face(key: keyof NonNullable<EnergyCardConfig["images"]>, cx: number, cy: number, r: number, icon: string, iconY: number) {
     const src = this.config!.images?.[key];
@@ -456,7 +464,7 @@ export class EnergyCard extends LitElement {
         if (r.car) return this.renderCar(y, name, r.w);
         return this.node(r.n, r.name, 546, y, 24, svg`
           <circle cx="546" cy=${y} r="24" class="disc" stroke=${USE}></circle>
-          <path d=${r.n === "home" ? mdiDotsHorizontal : mdiPowerPlugOutline} transform=${`translate(534 ${y - 12})`} class="icon"></path>
+          ${r.n === "home" ? svg`<path d=${mdiDotsHorizontal} transform=${`translate(534 ${y - 12})`} class="icon"></path>` : this.deviceGlyph(r.n.slice(4), r.name, "power", 546, y)}
           <text x="578" y=${y - 4} class="lbl">${name}</text>
           <text x="578" y=${y + 15} class="val">${this.power(r.w)}</text>`);
       })}
@@ -477,7 +485,7 @@ export class EnergyCard extends LitElement {
     const shares = items.map((x) => (live ? x.rate ?? 0 : x.today ?? 0));
     const sum = shares.reduce((a, b) => a + b, 0);
     const devs = this.fluidDevices(k)
-      .map((d) => ({ id: d.stat_consumption, name: d.name || this.name(d.stat_rate ?? d.stat_consumption), rate: this.litres(d.stat_rate), today: this.fluidToday[d.stat_consumption] }))
+      .map((d) => ({ id: d.stat_consumption, rateId: d.stat_rate, name: d.name || this.name(d.stat_rate ?? d.stat_consumption), rate: this.litres(d.stat_rate), today: this.fluidToday[d.stat_consumption] }))
       .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || (b.today ?? 0) - (a.today ?? 0))
       .slice(0, this.config!.consumers ?? 4);
     const rows = Math.max(items.length, devs.length, 1), step = 84, h = 36 + rows * step, cy = h / 2;
@@ -516,7 +524,7 @@ export class EnergyCard extends LitElement {
         const name = d.name.length > 16 ? `${d.name.slice(0, 15)}…` : d.name;
         return this.node(`fdev:${k}:${d.id}`, d.name, 546, y, 22, svg`
           <circle cx="546" cy=${y} r="22" class="disc" stroke=${pal.use}></circle>
-          <path d=${pal.device} transform=${`translate(534 ${y - 12})`} class="icon"></path>
+          ${this.deviceGlyph(d.rateId ?? d.id, d.name, k, 546, y)}
           <text x="578" y=${y - 4} class="lbl">${name}</text>
           <text x="578" y=${y + 15} class="val">${d.rate !== undefined ? this.rateLabel(k, d.rate) : vol(d.id, d.today) || "—"}</text>`);
       })}
@@ -853,6 +861,7 @@ export class EnergyCard extends LitElement {
     .track { fill: none; stroke: var(--mc-line); stroke-width: 2.5; }
     .arc { fill: none; stroke-width: 3; }
     .icon { fill: var(--secondary-text-color); }
+    .glyph { display: block; color: var(--secondary-text-color); --mdc-icon-size: 24px; }
     .photo { opacity: 0.35; }
     path { fill: none; }
     .line { stroke-width: 1.5; opacity: 0.55; }

@@ -52,8 +52,8 @@ const WIDE: Layout = {
 /** Narrow: turned a quarter, the grid on top and the consumers in two columns under the house. */
 const TALL: Layout = {
   x: -6, width: 452, solar: [360, 190], grid: [220, 70], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
-  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M344 147 Q344 86 263 86", 120],
-  gridHome: ["M220 116 L220 274", 158], gridBattery: ["M177 86 Q96 86 96 147", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
+  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M317 174 Q236 174 236 113", 120],
+  gridHome: ["M220 116 L220 274", 158], gridBattery: ["M204 113 Q204 174 123 174", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
 };
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {

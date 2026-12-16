@@ -84,7 +84,8 @@ commands the Roborock app uses, so a home served by a local server (or without t
   **Save the new map** keeps it. A robot holds a limited number of maps (four on the robots recorded so far): delete one first if needed.
 
 After each change the card reloads the Roborock and Roborock Custom Map integrations, so that Home Assistant picks up
-the new list. It takes an administrator account. The commands come from [LocalRock](https://github.com/DonSidro/LocalRock),
+the new list. Both name a map's image after the map: a renamed map gets new image entities, and the card removes the
+old ones, as well as those of a deleted map. It takes an administrator account. The commands come from [LocalRock](https://github.com/DonSidro/LocalRock),
 which recorded them from the Roborock app.
 
 ## Development

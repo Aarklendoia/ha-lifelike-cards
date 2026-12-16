@@ -7,7 +7,8 @@ const m = await import("data:text/javascript;base64," + Buffer.from(out.outputFi
 
 test("map commands match the captured ones", () => {
   assert.deepEqual(m.renameMap(0, "Test"), { command: "name_multi_map", params: [{ length: 4, multi_map: 0, name: "Test" }] });
-  assert.deepEqual(m.renameMap(1, "1er étage").params[0].length, 9);
+  assert.equal(m.renameMap(1, "1er étage").params[0].length, 10);
+  assert.equal(m.renameMap(0, "Rez-de-chaussée").params[0].length, 16);
   assert.deepEqual(m.deleteMap(2), { command: "del_map", params: [2] });
   assert.deepEqual(m.backupMap(0), { command: "manual_bak_map", params: { map_flag: 0 } });
   assert.deepEqual(m.restoreMap(1), { command: "recover_multi_map", params: { map_flag: 1 } });

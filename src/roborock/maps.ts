@@ -9,9 +9,8 @@ export interface MapCommand { command: string; params?: unknown }
 
 /** Rename a saved map: `[{"length": 4, "multi_map": 0, "name": "Test"}]`. */
 export function renameMap(flag: number, name: string): MapCommand {
-  // The capture ("Test") cannot tell characters from bytes. The official app is written in
-  // JavaScript, whose string length counts characters for the names people give (é, ü…).
-  return { command: "name_multi_map", params: [{ length: name.length, multi_map: flag, name }] };
+  // In UTF-8 bytes: given characters, a Qrevo Curv 2 Flow cut "Rez-de-chaussée" to "Rez-de-chaussé".
+  return { command: "name_multi_map", params: [{ length: new TextEncoder().encode(name).length, multi_map: flag, name }] };
 }
 
 /** Delete a saved map with its rooms, names, zones and walls. */

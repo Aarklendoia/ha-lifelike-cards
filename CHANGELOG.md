@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.7.0...v0.8.0) (2026-12-16)
+
+
+### Features
+
+* give each consumer an icon for its kind of device ([#38](https://github.com/Aarklendoia/ha-lifelike-cards/issues/38)) ([95de313](https://github.com/Aarklendoia/ha-lifelike-cards/commit/95de3135aacd4ad09fb62b94eca7101e10129dec)), refs [#37](https://github.com/Aarklendoia/ha-lifelike-cards/issues/37)
+* join water and gas to the house in the main diagram ([#41](https://github.com/Aarklendoia/ha-lifelike-cards/issues/41)) ([1739fcd](https://github.com/Aarklendoia/ha-lifelike-cards/commit/1739fcd0559659c5cd97700cae1623e20ebeff1f)), refs [#40](https://github.com/Aarklendoia/ha-lifelike-cards/issues/40)
+
 ## [0.7.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.6.2...v0.7.0) (2026-12-16)
 
 

@@ -1,5 +1,5 @@
 import "./roborock/roborock-card";
 import "./energy/energy-card";
 
-const VERSION = "0.7.0"; // x-release-please-version
+const VERSION = "0.8.0"; // x-release-please-version
 console.info(`%c LIFELIKE-CARDS %c ${VERSION} `, "color:#fff;background:#3b6ea8;font-weight:700", "color:#3b6ea8");

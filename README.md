@@ -98,8 +98,9 @@ which recorded them from the Roborock app.
 - **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car: each source's power is drawn where it really goes (sun to the battery, grid to the battery at night…), with dots whose speed follows each flow's share of the power: a heat pump's dots outrun a TV's.
 - **Where the house's power comes from**: the ring around the house shows each source's share.
 - **Nothing to list**: the card reads the grid, solar, battery and devices from the **Energy dashboard**'s settings.
+- **Water and gas**, when the Energy dashboard has them: each source (mains water, a rainwater tank…) with its flow, today's volume and cost, the house ringed with each source's share, and the biggest water or gas consumers.
 - **The battery's charge** as a ring, and each pack's charge, health, cycles and temperature in its panel.
-- **Tap a device** for its details in the side panel: battery packs (charge, health, cycles, temperature), the device's settings (numbers, switches, selects), the solar forecast by hour, today's grid energy and cost, every consumer of the house.
+- **Tap a device** for its details in the side panel: battery packs (charge, health, cycles, temperature), the device's settings (numbers, switches, selects), the solar forecast by hour, today's grid energy and cost, a water or gas source's volume and price, every consumer of the house.
 - With [**Tempo Planner**](https://github.com/Aarklendoia/ha-tempo-planner): today's and tomorrow's Tempo colours, **tonight's plan** (battery, car, dishwasher) with its live progress against the plan, and **load shedding**.
 
 ### Configuration

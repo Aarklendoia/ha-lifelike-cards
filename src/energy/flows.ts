@@ -1,6 +1,17 @@
 /** The energy card's arithmetic, kept apart from the page so that it can be tested. */
 
 /** A power in watts, whatever the sensor's unit. */
+/** A water or gas flow rate in litres per minute, whatever its sensor's unit. */
+export function toLitresPerMinute(value: number, unit?: string): number {
+  const u = (unit ?? "L/min").trim().replace("³", "3").replace(/^l\//, "L/");
+  const gal = 3.785411784, ft3 = 28.316846592;
+  const per: Record<string, number> = {
+    "L/min": 1, "L/h": 1 / 60, "L/s": 60, "mL/s": 0.06, "m3/h": 1000 / 60, "m3/min": 1000, "m3/s": 60000,
+    "gal/min": gal, "gal/h": gal / 60, "gal/d": gal / 1440, "ft3/min": ft3, "ft3/h": ft3 / 60,
+  };
+  return value * (per[u] ?? 1);
+}
+
 export function toWatts(value: number, unit?: string): number {
   const u = (unit ?? "W").trim();
   if (u === "kW") return value * 1000;

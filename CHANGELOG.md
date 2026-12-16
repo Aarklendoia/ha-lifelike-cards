@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.13.0...v0.14.0) (2026-12-16)
+
+
+### Features
+
+* show the solar peak share and centre the energy drawing ([#60](https://github.com/Aarklendoia/ha-lifelike-cards/issues/60)) ([bf92777](https://github.com/Aarklendoia/ha-lifelike-cards/commit/bf92777ef6f5fc3c9c10970cd31891f8d82f6411))
+
 ## [0.13.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.12.0...v0.13.0) (2026-12-16)
 
 

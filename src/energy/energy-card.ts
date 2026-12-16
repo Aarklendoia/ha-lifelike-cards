@@ -455,7 +455,8 @@ export class EnergyCard extends LitElement {
 
   /** A thin line between two nodes, with dots that travel at the speed of the power, or a faded line when idle. */
   private flow(d: string, length: number, w: number | undefined, color: string, reverse = false, scale = this.scale, min = 5) {
-    if (w === undefined || Math.abs(w) < min) return svg`<path d=${d} class="idle"></path>`;
+    // An idle line keeps its colour, faded, so the drawing still says what links to what.
+    if (w === undefined || Math.abs(w) < min) return svg`<path d=${d} stroke=${color} class="idle"></path>`;
     const { dur, r, count } = dotMotion(w, length, scale);
     const way = reverse ? { keyPoints: "1;0", keyTimes: "0;1" } : { keyPoints: "0;1", keyTimes: "0;1" };
     return svg`<path d=${d} stroke=${color} class="line"></path>
@@ -960,8 +961,8 @@ export class EnergyCard extends LitElement {
     .glyph { display: block; color: var(--secondary-text-color); --mdc-icon-size: 24px; }
     .photo { opacity: 0.35; }
     path { fill: none; }
-    .line { stroke-width: 1.5; opacity: 0.55; }
-    .idle { stroke: var(--secondary-text-color); stroke-width: 1.5; opacity: 0.2; }
+    .line { stroke-width: 2; opacity: 0.9; }
+    .idle { stroke-width: 1.5; opacity: 0.3; }
     @media (prefers-reduced-motion: reduce) { .dot { display: none; } .line { opacity: 0.9; } }
     /* Tonight */
     .plan { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; align-items: center; }

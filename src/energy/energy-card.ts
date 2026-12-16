@@ -635,7 +635,7 @@ export class EnergyCard extends LitElement {
     return this.node("grid", this.t("grid"), cx, cy, GRID_R, svg`
       <circle cx=${cx} cy=${cy} r=${GRID_R} class="disc" stroke=${GRID}></circle>
       ${fossil !== undefined ? svg`<g class="carbon">${this.ring(cx, cy, GRID_R - 7, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
-      ${this.face("grid", cx, cy, GRID_R, mdiTransmissionTower, cy - 42, 16)}
+      ${this.face("grid", cx, cy, GRID_R, mdiTransmissionTower, cy - 38, 16)}
       <text x=${cx} y=${cy - 9} class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
       <text x=${cx} y=${cy + 7} class="lbl small" text-anchor="middle" style="fill:${EXPORT}">${this.today.exported !== undefined ? `← ${this.kwh(this.today.exported, 1)} kWh` : ""}</text>
       <text x=${cx} y=${cy + 29} class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>

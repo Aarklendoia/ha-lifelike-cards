@@ -6,6 +6,7 @@ import { language, translate, type Key } from "./localize";
 import { findEntities, roomIcon, type Found } from "./entities";
 import { parseMap, type ParsedMap } from "./map-parse";
 import { MapView, type MapTool, type Zone } from "./map-view";
+import { emptyProgram, programId, programScript, readProgram, type Program } from "./programs";
 
 export interface RoborockCardConfig {
   type: string;
@@ -15,6 +16,7 @@ export interface RoborockCardConfig {
   image?: string;
   map_height?: number;
   default_view?: "2d" | "3d";
+  /** App routines to show (button entities), in this order. The card's own programs are always shown. */
   /** Script that cleans another floor: unlike the card, it carries on once the page is closed. */
   clean_script?: string;
   /** Names of the script's two variables, `floor` (floor name) and `rooms` (list of room numbers) by default. */
@@ -57,6 +59,8 @@ export class RoborockCard extends LitElement {
   @state() private big = false;
   @state() private pathOn?: boolean;
   @state() private ask?: { text: string; go: string; run: () => Promise<unknown> };
+  /** Program being created (no id) or edited. Its floor and rooms are the ones picked on the map. */
+  @state() private edit?: Program & { id?: string };
   @state() private busy = false;
   @state() private note?: { text: string; error?: boolean };
   /** No WebGL in this browser: show the plain map image. */
@@ -65,7 +69,7 @@ export class RoborockCard extends LitElement {
   @query(".stage") private stage?: HTMLElement;
   @query(".labels") private labels?: HTMLElement;
 
-  private found: Found = { roles: {}, programs: [], maps: [] };
+  private found: Found = { roles: {}, programs: [], maps: [], scripts: [] };
   private watched: string[] = [];
   private names?: { name: string; rooms: Record<string, string> }[];
   private view?: MapView;
@@ -135,7 +139,7 @@ export class RoborockCard extends LitElement {
     if (!changed.has("hass") || changed.size > 1) return true;
     const old = changed.get("hass") as HomeAssistant | undefined;
     if (!old || !this.hass || !this.watched.length) return true;
-    return old.themes !== this.hass.themes || this.watched.some((id) => old.states[id] !== this.hass!.states[id]);
+    return old.themes !== this.hass.themes || old.entities !== this.hass.entities || this.watched.some((id) => old.states[id] !== this.hass!.states[id]);
   }
 
   protected willUpdate(changed: PropertyValues) {
@@ -145,7 +149,7 @@ export class RoborockCard extends LitElement {
     if (!this.watched.length || (old && old.entities !== hass.entities)) {
       this.found = findEntities(hass, config.entity, config.entities);
       if (config.programs) this.found.programs = config.programs;
-      this.watched = [config.entity, ...Object.values(this.found.roles), ...this.found.maps, ...this.found.programs];
+      this.watched = [config.entity, ...Object.values(this.found.roles), ...this.found.maps, ...this.found.programs, ...this.found.scripts];
     }
     if (changed.has("hass") || changed.has("config")) this.readFloors();
     const sel = this.ent("floor")?.state;
@@ -401,7 +405,68 @@ export class RoborockCard extends LitElement {
     return this.hass!.callService(domain, service, data, { entity_id: entity });
   }
   private command(command: string, params: unknown) { return this.call("vacuum", "send_command", { command, params }); }
-  private press(entity: string, name: string) { return this.run(this.t("say_program", { name }), () => this.call("button", "press", {}, entity)); }
+  private press(entity: string, name: string) {
+    const [domain] = entity.split(".");
+    return this.run(this.t("say_program", { name }), () => this.call(domain, domain === "script" ? "turn_on" : "press", {}, entity));
+  }
+
+  // --- The card's programs (scripts) ---------------------------------------------------------------
+  private get admin() { return !!this.hass?.user?.is_admin && !!this.hass.callApi; }
+
+  private async readScript(entity: string) {
+    return readProgram(await this.hass!.callApi!("GET", `config/script/config/${entity.slice("script.".length)}`));
+  }
+
+  /** The robot must already stand on the program's floor: ask first, as for rooms picked on another floor. */
+  private async runProgram(entity: string, name: string) {
+    let floor = "";
+    if (this.admin) try { floor = (await this.readScript(entity))?.floor ?? ""; } catch { /* Run it as it is. */ }
+    const robot = this.ent("floor")?.state;
+    if (!floor || !robot || floor === robot) return this.press(entity, name);
+    this.ask = { text: this.t("move_robot", { robot, floor }), go: this.t("move_done"), run: () => this.press(entity, name) };
+  }
+
+  private async editProgram(entity?: string) {
+    this.setTool("rooms");
+    if (!entity) { this.edit = emptyProgram(); return; }
+    try {
+      const p = await this.readScript(entity);
+      if (!p) throw new Error(this.t("program_unreadable"));
+      if (p.floor) this.show(p.floor);
+      this.picked = p.rooms.map(Number);
+      this.repeat = p.repeat || 1;
+      this.edit = { ...p, id: entity.slice("script.".length) };
+    } catch (err: any) {
+      this.say(this.t("failed", { error: err?.message ?? String(err) }), true);
+    }
+  }
+
+  private saveProgram() {
+    const e = this.edit!, hass = this.hass!, roles = this.found.roles, floors = this.floors.length > 1 && !!roles.floor;
+    const { id: old, ...rest } = e;
+    const p: Program = { ...rest, name: e.name.trim(), floor: floors ? this.floor ?? "" : "", rooms: [...this.picked], repeat: this.repeat };
+    const id = old ?? programId(this.config!.entity, p.name, Object.keys(hass.states));
+    const body = programScript(p, { vacuum: this.config!.entity, floor: floors ? roles.floor : undefined, mode: roles.mode, water: roles.water, route: roles.route }, this.t("program_description"));
+    return this.run(this.t("say_saved", { name: p.name }), async () => {
+      await hass.callApi!("POST", `config/script/config/${id}`, body);
+      this.edit = undefined;
+      this.reset();
+    });
+  }
+
+  private deleteProgram() {
+    const { id, name } = this.edit!;
+    this.ask = {
+      text: this.t("delete_ask", { name }),
+      go: this.t("delete"),
+      run: async () => {
+        await this.hass!.callApi!("DELETE", `config/script/config/${id}`);
+        this.edit = undefined;
+        this.reset();
+        this.say(this.t("say_deleted", { name }));
+      },
+    };
+  }
 
   private async switchFloor(name: string) {
     const id = this.found.roles.floor;
@@ -581,7 +646,7 @@ export class RoborockCard extends LitElement {
         ? html`<div class="ask"><span>${this.ask.text}</span>
             <button class="btn primary" ?disabled=${busy} @click=${() => this.run("", this.ask!.run)}>${this.ask.go}</button>
             <button class="btn" @click=${() => (this.ask = undefined)}>${this.t("cancel")}</button></div>`
-        : html`<div class="row">
+        : this.edit ? this.renderEditor() : html`<div class="row">
             ${this.running
               ? html`<button class="btn primary grow" ?disabled=${busy} @click=${() => this.run(this.t("say_paused"), () => this.call("vacuum", "pause"))}><ha-icon icon="mdi:pause"></ha-icon>${this.t("pause")}</button>`
               : this.paused
@@ -602,17 +667,65 @@ export class RoborockCard extends LitElement {
           </div>`}
       ${this.note
         ? html`<div class="note ${this.note.error ? "err" : ""}" role="status">${this.note.text}</div>`
-        : wrongFloor
+        : this.edit ? nothing : wrongFloor
           ? html`<div class="note muted">${this.t("wrong_floor", { robot: this.ent("floor")?.state ?? "", floor: this.floor ?? "" })}</div>`
           : hint ? html`<div class="note muted">${hint}</div>` : nothing}
-      ${this.found.programs.length && !this.big
+      ${(this.found.programs.length || this.found.scripts.length || this.admin) && !this.big && !this.edit
         ? html`<div class="row programs">${this.found.programs.map((id) => {
             const e = this.hass!.states[id];
             if (!e) return nothing;
             const name = String(e.attributes.friendly_name ?? id).replace(String(this.vacuum!.attributes.friendly_name), "").trim();
             return html`<button class="btn" ?disabled=${busy || this.running} @click=${() => this.press(id, name)}><ha-icon icon="mdi:playlist-play"></ha-icon>${name}</button>`;
-          })}</div>`
+          })}${this.found.scripts.map((id) => {
+            const e = this.hass!.states[id];
+            if (!e) return nothing;
+            const name = String(e.attributes.friendly_name ?? id);
+            return html`<span class="prog">
+              <button class="btn" ?disabled=${busy || this.running} @click=${() => this.runProgram(id, name)}><ha-icon icon=${e.attributes.icon ?? "mdi:playlist-play"}></ha-icon>${name}</button>
+              ${this.admin ? html`<button class="btn icon" aria-label=${this.t("program_edit", { name })} @click=${() => this.editProgram(id)}><ha-icon icon="mdi:pencil"></ha-icon></button>` : nothing}
+            </span>`;
+          })}${this.admin
+            ? html`<button class="btn add" ?disabled=${busy} @click=${() => this.editProgram()}><ha-icon icon="mdi:plus"></ha-icon>${this.t("program_new")}</button>`
+            : nothing}</div>`
         : nothing}
+    </div>`;
+  }
+
+  private renderEditor() {
+    const e = this.edit!, v = this.vacuum!, mode = this.ent("mode"), busy = this.busy;
+    const set = (k: keyof Program) => (value: string) => (this.edit = { ...this.edit!, [k]: value });
+    const keep = this.t("keep");
+    const pick = (role: string, title: string, k: keyof Program) => {
+      const x = this.ent(role);
+      if (!known(x)) return nothing;
+      return this.select(title, String(e[k]), ["", ...(x.attributes.options ?? [])], (o) => (o ? label(this.hass!, x, o) : keep), set(k));
+    };
+    const speeds = (v.attributes.fan_speed_list ?? []) as string[];
+    const short: Record<string, string> = { "": keep, vacuum: this.t("mode_vacuum"), vac_and_mop: this.t("mode_vac_and_mop"), mop: this.t("mode_mop") };
+    const rooms = this.picked.map((id) => this.roomName(id)).join(" → ");
+    const ok = !!e.name.trim() && this.picked.length > 0;
+    return html`<div class="editor">
+      <h3>${e.id ? this.t("program_edit", { name: e.name }) : this.t("program_new")}</h3>
+      <label class="field"><span>${this.t("program_name")}</span>
+        <input class="name" .value=${e.name} placeholder=${this.t("program_placeholder")} @input=${(ev: Event) => set("name")((ev.target as HTMLInputElement).value)} /></label>
+      <div class="field rooms"><span>${this.floors.length > 1 ? this.t("program_rooms_on", { floor: this.floor ?? "" }) : this.t("program_rooms")}</span>
+        <span class=${rooms ? "" : "muted"}>${rooms || this.t("program_hint")}</span></div>
+      ${known(mode)
+        ? html`<div class="seg" role="group" aria-label=${this.t("mode")}>${["", ...(mode.attributes.options as string[])].map((o) => html`
+            <button aria-pressed=${e.mode === o} @click=${() => set("mode")(o)}>${short[o] ?? label(this.hass!, mode, o)}</button>`)}</div>`
+        : nothing}
+      <div class="fields">
+        ${speeds.length
+          ? this.select(this.t("suction"), e.fan_speed, ["", ...speeds], (o) => (o ? this.hass!.formatEntityAttributeValue?.(v, "fan_speed", o) ?? o : keep), set("fan_speed"))
+          : nothing}
+        ${e.mode === "vacuum" ? nothing : html`${pick("water", this.t("water"), "water")}${pick("route", this.t("route"), "route")}`}
+      </div>
+      <div class="row">
+        <button class="btn primary grow" ?disabled=${busy || !ok} @click=${() => this.saveProgram()}><ha-icon icon="mdi:content-save"></ha-icon>${this.t("save")}</button>
+        <button class="btn" aria-label=${this.t("passes", { n: this.repeat })} @click=${() => (this.repeat = (this.repeat % 3) + 1)}>× ${this.repeat}</button>
+        ${e.id ? html`<button class="btn icon" aria-label=${this.t("delete")} ?disabled=${busy} @click=${() => this.deleteProgram()}><ha-icon icon="mdi:delete"></ha-icon></button>` : nothing}
+        <button class="btn icon" aria-label=${this.t("cancel")} @click=${() => { this.edit = undefined; this.reset(); }}><ha-icon icon="mdi:close"></ha-icon></button>
+      </div>
     </div>`;
   }
 
@@ -771,7 +884,16 @@ export class RoborockCard extends LitElement {
     .grow { flex: 1; }
     .btn small { font-weight: 400; opacity: 0.85; }
     .programs { flex-wrap: wrap; }
-    .programs .btn { flex: 1 1 150px; }
+    .programs > .btn { flex: 1 1 150px; }
+    .prog { flex: 1 1 190px; display: flex; gap: 4px; }
+    .prog .btn:first-child { flex: 1; min-width: 0; }
+    .programs .add { flex: 1 1 auto; color: var(--mc-accent); white-space: nowrap; }
+    .editor { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--mc-accent) 7%, transparent); }
+    .editor h3 { margin: 0; }
+    .editor .fields { margin: 0; }
+    .editor .rooms > span:last-child { text-align: right; }
+    .editor .seg button { padding: 0 6px; }
+    .editor input.name { flex: 1; max-width: 60%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--mc-soft); color: inherit; font: inherit; }
     .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--mc-warn) 18%, transparent); }
     .ask span { flex: 1 1 240px; }
     .note { font-size: 14px; }

@@ -11,6 +11,9 @@ export interface HomeAssistant {
   devices?: Record<string, { id: string; name?: string; name_by_user?: string | null; primary_config_entry?: string | null }>;
   themes?: { darkMode?: boolean };
   locale?: { language: string };
+  user?: { is_admin?: boolean };
+  /** REST call to /api/<path>, with the user's session. */
+  callApi?<T = any>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, data?: object): Promise<T>;
   callService(domain: string, service: string, data?: object, target?: object, notifyOnError?: boolean, returnResponse?: boolean): Promise<any>;
   formatEntityState?(e: HassEntity, state?: string): string;
   formatEntityAttributeValue?(e: HassEntity, attr: string, value?: any): string;

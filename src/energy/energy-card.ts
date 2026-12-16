@@ -52,8 +52,8 @@ const WIDE: Layout = {
 /** Narrow: turned a quarter, the grid on top and the consumers in two columns under the house. */
 const TALL: Layout = {
   x: -6, width: 452, solar: [360, 190], grid: [220, 70], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
-  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M344 147 Q344 86 263 86", 120],
-  gridHome: ["M220 116 L220 274", 158], gridBattery: ["M177 86 Q96 86 96 147", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
+  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M317 174 Q236 174 236 113", 120],
+  gridHome: ["M220 116 L220 274", 158], gridBattery: ["M204 113 Q204 174 123 174", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
 };
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {
@@ -455,7 +455,8 @@ export class EnergyCard extends LitElement {
 
   /** A thin line between two nodes, with dots that travel at the speed of the power, or a faded line when idle. */
   private flow(d: string, length: number, w: number | undefined, color: string, reverse = false, scale = this.scale, min = 5) {
-    if (w === undefined || Math.abs(w) < min) return svg`<path d=${d} class="idle"></path>`;
+    // An idle line keeps its colour, faded, so the drawing still says what links to what.
+    if (w === undefined || Math.abs(w) < min) return svg`<path d=${d} stroke=${color} class="idle"></path>`;
     const { dur, r, count } = dotMotion(w, length, scale);
     const way = reverse ? { keyPoints: "1;0", keyTimes: "0;1" } : { keyPoints: "0;1", keyTimes: "0;1" };
     return svg`<path d=${d} stroke=${color} class="line"></path>
@@ -960,8 +961,8 @@ export class EnergyCard extends LitElement {
     .glyph { display: block; color: var(--secondary-text-color); --mdc-icon-size: 24px; }
     .photo { opacity: 0.35; }
     path { fill: none; }
-    .line { stroke-width: 1.5; opacity: 0.55; }
-    .idle { stroke: var(--secondary-text-color); stroke-width: 1.5; opacity: 0.2; }
+    .line { stroke-width: 2; opacity: 0.9; }
+    .idle { stroke-width: 1.5; opacity: 0.3; }
     @media (prefers-reduced-motion: reduce) { .dot { display: none; } .line { opacity: 0.9; } }
     /* Tonight */
     .plan { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; align-items: center; }

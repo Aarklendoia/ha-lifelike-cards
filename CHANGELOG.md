@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.8.0...v0.9.0) (2026-12-16)
+
+
+### Features
+
+* show the grid's low-carbon share ([#43](https://github.com/Aarklendoia/ha-lifelike-cards/issues/43)) ([8e49f42](https://github.com/Aarklendoia/ha-lifelike-cards/commit/8e49f426a66bd302883547c831ca0d9592339f12)), refs [#42](https://github.com/Aarklendoia/ha-lifelike-cards/issues/42)
+
 ## [0.8.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.7.0...v0.8.0) (2026-12-16)
 
 

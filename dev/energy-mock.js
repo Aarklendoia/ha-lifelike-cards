@@ -87,7 +87,7 @@ const prefs = {
   energy_sources: [
     { type: "solar", stat_energy_from: "sensor.solar_energy", stat_rate: "sensor.solar_power", config_entry_solar_forecast: ["fc"] },
     { type: "battery", stat_energy_from: "sensor.bat_out", stat_energy_to: "sensor.bat_in", stat_rate: "sensor.battery_power", stat_soc: "sensor.battery_soc", capacity: 10.24 },
-    { type: "grid", stat_energy_from: "sensor.grid_import", stat_rate: "sensor.grid_power", entity_energy_price: "sensor.price" },
+    { type: "grid", stat_energy_from: "sensor.grid_import", stat_energy_to: "sensor.grid_export", stat_rate: "sensor.grid_power", entity_energy_price: "sensor.price", number_energy_price_export: 0.04 },
     ...(water ? [
       { type: "water", name: "Mains water", stat_energy_from: "sensor.mains_water", stat_rate: "sensor.mains_flow", number_energy_price: 4.2 },
       { type: "water", name: "Rainwater", stat_energy_from: "sensor.rain_water", stat_rate: "sensor.rain_flow" },
@@ -122,7 +122,7 @@ const hass = {
       // Water in litres when asked so, as the recorder converts it; gas in cubic metres.
       const litres = { "sensor.mains_water": 0.212, "sensor.rain_water": 0.096, "sensor.shower_water": 0.118, "sensor.garden_water": 0.04, "sensor.toilets_water": 0.062, "sensor.washer_water": 0.048 };
       if (msg.statistic_id in litres) return { change: litres[msg.statistic_id] * (msg.units?.volume === "L" ? 1000 : 1) };
-      return { change: { "sensor.solar_energy": 7.42, "sensor.grid_import": 9.4, "sensor.grid_import_cost": 1.61, "sensor.gas_meter": 3.4 }[msg.statistic_id] };
+      return { change: { "sensor.solar_energy": 7.42, "sensor.grid_import": 9.4, "sensor.grid_import_cost": 1.61, "sensor.grid_export": 2.1, "sensor.bat_in": 4.6, "sensor.bat_out": 3.8, "sensor.gas_meter": 3.4 }[msg.statistic_id] };
     }
     if (msg.type === "recorder/get_statistics_metadata") return msg.statistic_ids.map((id) => ({ statistic_id: id, statistics_unit_of_measurement: "m³" }));
     if (msg.type === "history/history_during_period") {

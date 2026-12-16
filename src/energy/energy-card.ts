@@ -20,7 +20,7 @@ export interface EnergyCardConfig {
   carbon?: { fossil?: string; intensity?: string };
 }
 
-interface Source { type: string; name?: string; number_energy_price?: number | null; stat_rate?: string; power_config?: { stat_rate?: string; stat_rate_inverted?: string }; stat_energy_from?: string; stat_cost?: string | null; stat_soc?: string; capacity?: number; entity_energy_price?: string | null; config_entry_solar_forecast?: string[] }
+interface Source { type: string; name?: string; number_energy_price?: number | null; number_energy_price_export?: number | null; stat_energy_to?: string; stat_compensation?: string | null; stat_rate?: string; power_config?: { stat_rate?: string; stat_rate_inverted?: string }; stat_energy_from?: string; stat_cost?: string | null; stat_soc?: string; capacity?: number; entity_energy_price?: string | null; config_entry_solar_forecast?: string[] }
 interface Device { name?: string; stat_consumption: string; stat_rate?: string; included_in_stat?: string }
 interface Prefs { energy_sources: Source[]; device_consumption: Device[]; device_consumption_water?: Device[]; device_consumption_gas?: Device[] }
 type Fluid = "water" | "gas";
@@ -46,7 +46,8 @@ export class EnergyCard extends LitElement {
   @state() private prefs?: Prefs | null;
   @state() private selected?: Node;
   @state() private whHours: Record<string, number> = {};
-  @state() private today: { solar?: number; grid?: number; cost?: number; fossil?: number } = {};
+  /** Today's totals in kWh: produced, bought and its cost, sold and its earnings, stored and taken back from the battery. */
+  @state() private today: { solar?: number; grid?: number; cost?: number; exported?: number; earned?: number; charged?: number; discharged?: number; fossil?: number } = {};
   /** Today's water and gas, by statistic: volumes, and costs under `cost:<statistic>`. */
   @state() private fluidToday: Record<string, number> = {};
   /** The unit of each water and gas statistic. */
@@ -178,9 +179,22 @@ export class EnergyCard extends LitElement {
     const solar = await Promise.all(this.sources("solar").map((s) => this.change(s.stat_energy_from)));
     const grid = this.sources("grid")[0];
     const costId = grid?.stat_cost || (grid?.stat_energy_from && this.hass?.states[`${grid.stat_energy_from}_cost`] ? `${grid.stat_energy_from}_cost` : undefined);
-    const [imported, cost] = await Promise.all([this.change(grid?.stat_energy_from), this.change(costId)]);
+    const to = grid?.stat_energy_to;
+    const earnId = grid?.stat_compensation || (to && this.hass?.states[`${to}_compensation`] ? `${to}_compensation` : undefined);
+    const bats = this.sources("battery");
+    const total = async (ids: (string | undefined)[]) => {
+      const v = (await Promise.all(ids.map((id) => this.change(id)))).filter((x): x is number => x !== undefined);
+      return v.length ? v.reduce((a, b) => a + b, 0) : undefined;
+    };
+    const [imported, cost, exported, earnedStat, charged, discharged, fossil] = await Promise.all([
+      this.change(grid?.stat_energy_from), this.change(costId), this.change(to), this.change(earnId),
+      total(bats.map((b) => b.stat_energy_to)), total(bats.map((b) => b.stat_energy_from)), this.fossilToday(grid?.stat_energy_from),
+    ]);
+    // Earnings from their statistic, or from a fixed export price.
+    const fixed = grid?.number_energy_price_export;
+    const earned = earnedStat ?? (exported !== undefined && typeof fixed === "number" ? exported * fixed : undefined);
     const s = solar.filter((x): x is number => x !== undefined);
-    this.today = { solar: s.length ? s.reduce((a, b) => a + b, 0) : undefined, grid: imported, cost, fossil: await this.fossilToday(grid?.stat_energy_from) };
+    this.today = { solar: s.length ? s.reduce((a, b) => a + b, 0) : undefined, grid: imported, cost, exported, earned, charged, discharged, fossil };
     await this.loadFluids();
   }
 
@@ -663,20 +677,35 @@ export class EnergyCard extends LitElement {
     return wh > 0 ? wh / 1000 : undefined;
   }
 
+  /** What the house used today: everything that came in, less what went out or into the battery. */
+  private consumedToday() {
+    const t = this.today;
+    if (t.grid === undefined && t.solar === undefined) return undefined;
+    return Math.max(0, (t.solar ?? 0) + (t.grid ?? 0) + (t.discharged ?? 0) - (t.exported ?? 0) - (t.charged ?? 0));
+  }
+
   private renderToday() {
-    const today = this.dayForecast(0), tomorrow = this.dayForecast(1);
-    return html`<section class="box sums">
-      ${this.sources("solar").length ? html`<div><div class="muted small">${this.t("solar_today")}</div><div class="num">${this.kwh(this.today.solar)} kWh</div>${today !== undefined ? html`<div class="muted small">${this.t("of_forecast", { kwh: this.kwh(today) })}</div>` : nothing}</div>` : nothing}
-      ${tomorrow !== undefined ? html`<div><div class="muted small">${this.t("tomorrow")}</div><div class="num">${this.kwh(tomorrow)} kWh</div><div class="muted small">${this.t("forecast")}</div></div>` : nothing}
-      ${this.sources("grid").length ? html`<div><div class="muted small">${this.t("grid_today")}</div><div class="num">${this.kwh(this.today.grid, 1)} kWh</div>${this.today.cost !== undefined ? html`<div class="muted small">${this.money(this.today.cost)}</div>` : nothing}</div>` : nothing}
+    const t = this.today, today = this.dayForecast(0), tomorrow = this.dayForecast(1);
+    const used = this.consumedToday();
+    const own = used && t.grid !== undefined ? Math.max(0, Math.min(100, 100 * (1 - t.grid / used))) : undefined;
+    const hasGrid = this.sources("grid").length > 0, hasBattery = this.sources("battery").length > 0;
+    const tile = (key: Key, v: number | undefined, sub?: string) => html`<div><div class="muted small">${this.t(key)}</div><div class="num">${this.kwh(v, 1)} kWh</div>${sub ? html`<div class="muted small">${sub}</div>` : nothing}</div>`;
+    return html`<section class="box"><h3>${this.t("today")}</h3><div class="sums">
+      ${this.sources("solar").length ? tile("produced", t.solar, today !== undefined ? this.t("of_forecast", { kwh: this.kwh(today) }) : undefined) : nothing}
+      ${tile("consumed", used, own !== undefined ? this.t("self_sufficient", { pct: Math.round(own) }) : undefined)}
+      ${hasGrid ? tile("bought", t.grid, t.cost !== undefined ? this.money(t.cost) : undefined) : nothing}
+      ${hasGrid && this.sources("grid")[0].stat_energy_to ? tile("sold", t.exported, t.earned !== undefined ? this.money(t.earned) : undefined) : nothing}
+      ${hasBattery ? tile("stored", t.charged) : nothing}
+      ${hasBattery ? tile("taken_back", t.discharged) : nothing}
       ${(["water", "gas"] as Fluid[]).map((k) => {
         const ids = this.sources(k).map((x) => x.stat_energy_from ?? "");
         const v = ids.map((id) => this.fluidToday[id]).filter((x): x is number => x !== undefined);
         if (!v.length) return nothing;
         const c = ids.map((id) => this.fluidToday[`cost:${id}`]).filter((x): x is number => x !== undefined);
-        return html`<div><div class="muted small">${this.t(`${k}_today` as Key)}</div><div class="num">${this.volume(k, ids[0], v.reduce((a, b) => a + b, 0))}</div>${c.length ? html`<div class="muted small">${this.money(c.reduce((a, b) => a + b, 0))}</div>` : nothing}</div>`;
+        return html`<div><div class="muted small">${this.t(k)}</div><div class="num">${this.volume(k, ids[0], v.reduce((a, b) => a + b, 0))}</div>${c.length ? html`<div class="muted small">${this.money(c.reduce((a, b) => a + b, 0))}</div>` : nothing}</div>`;
       })}
-    </section>`;
+      ${tomorrow !== undefined ? html`<div><div class="muted small">${this.t("tomorrow")}</div><div class="num">${this.kwh(tomorrow)} kWh</div><div class="muted small">${this.t("forecast")}</div></div>` : nothing}
+    </div></section>`;
   }
 
   // --- Side panel: one device ------------------------------------------------------
@@ -742,7 +771,8 @@ export class EnergyCard extends LitElement {
       const price = src?.entity_energy_price ? s[src.entity_energy_price] : undefined;
       title = this.t("grid"); main = `${this.power(w === undefined ? undefined : Math.abs(w))} ${w !== undefined && w < -5 ? this.t("exporting") : this.t("importing")}`; info = src?.stat_rate;
       body = html`<div class="sums">
-        <div><div class="muted small">${this.t("grid_today")}</div><div class="num">${this.kwh(this.today.grid, 1)} kWh</div>${this.today.cost !== undefined ? html`<div class="muted small">${this.money(this.today.cost)}</div>` : nothing}</div>
+        <div><div class="muted small">${this.t("bought")}</div><div class="num">${this.kwh(this.today.grid, 1)} kWh</div>${this.today.cost !== undefined ? html`<div class="muted small">${this.money(this.today.cost)}</div>` : nothing}</div>
+        ${src?.stat_energy_to ? html`<div><div class="muted small">${this.t("sold")}</div><div class="num">${this.kwh(this.today.exported, 1)} kWh</div>${this.today.earned !== undefined ? html`<div class="muted small">${this.money(this.today.earned)}</div>` : nothing}</div>` : nothing}
         ${known(price) ? html`<div><div class="muted small">${this.t("price_now")}</div><div class="num">${currencySymbols(label(this.hass!, price!), this.hass!.locale?.language)}</div></div>` : nothing}
       </div>${this.renderCarbon()}`;
     } else if (n === "battery") {
@@ -750,11 +780,15 @@ export class EnergyCard extends LitElement {
       title = this.t("battery"); main = known(s[b?.stat_soc ?? ""]) ? `${Math.round(num(s[b!.stat_soc!])!)} %` : undefined; info = b?.stat_soc;
       settings = this.controls(b?.stat_soc);
       const packs = this.packs();
-      body = packs.length ? html`<h3>${this.t("packs")}</h3>${packs.map((p) => html`<div class="pack">
+      const sums = html`<div class="sums">
+        <div><div class="muted small">${this.t("stored")}</div><div class="num">${this.kwh(this.today.charged, 1)} kWh</div></div>
+        <div><div class="muted small">${this.t("taken_back")}</div><div class="num">${this.kwh(this.today.discharged, 1)} kWh</div></div>
+      </div>`;
+      body = html`${sums}${packs.length ? html`<h3>${this.t("packs")}</h3>${packs.map((p) => html`<div class="pack">
         <div class="gauge"><div style="width:${p.soc}%"></div></div>
         <div><b>${Math.round(p.soc!)} %</b> <span class="muted small">${p.name}</span></div>
         <div class="muted small">${[p.soh !== undefined ? this.t("health", { pct: Math.round(p.soh) }) : "", p.cycles !== undefined ? this.t("cycles", { n: p.cycles }) : "", p.temp !== undefined ? `${p.temp} ${p.tempUnit}` : ""].filter(Boolean).join(" · ")}</div>
-      </div>`)}` : nothing;
+      </div>`)}` : nothing}`;
     } else if (n === "car") {
       const car = this.car()!;
       title = car.name ?? this.carName(car.battery!); main = known(s[car.battery!]) ? `${Math.round(num(s[car.battery!])!)} %` : undefined; info = car.battery;

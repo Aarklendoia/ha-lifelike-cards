@@ -31,6 +31,8 @@ const MINUTE = 60000;
 const SOLAR = "#e8a33d", GRID = "#4a8fd4", BATTERY = "#2e9e6b", CAR = "#3b82c4", USE = "#e07a4f";
 /** The grid's low-carbon and fossil shares. */
 const LOW_CARBON = "#0f9d58", FOSSIL = "#a1887f";
+// Energy sold to the grid and energy put into the battery.
+const EXPORT = "#9b6bd6", CHARGE = "#d0608e";
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {
   water: { sources: ["#2f86c9", "#3fb0a8", "#7a9fd8", "#2b6f9e"], use: "#5aa9e6", icon: mdiWater },
@@ -556,10 +558,10 @@ export class EnergyCard extends LitElement {
     return this.node("grid", this.t("grid"), 86, 230, 46, svg`
       <circle cx="86" cy="230" r="46" class="disc" stroke=${GRID}></circle>
       ${fossil !== undefined ? svg`<g class="carbon">${this.ring(86, 230, 40, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
-      <text x="86" y="208" class="lbl small" text-anchor="middle">${this.today.grid !== undefined ? `${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
-      ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 213, 20)}
-      <text x="86" y="249" class="val" text-anchor="middle">${this.power(w === undefined ? undefined : Math.abs(w))}</text>
-      <text x="86" y="262" class="lbl small" text-anchor="middle">${exporting ? this.t("exporting") : ""}</text>`);
+      ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 192, 16)}
+      <text x="86" y="222" class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
+      <text x="86" y="237" class="lbl small" text-anchor="middle" style="fill:${EXPORT}">${this.today.exported !== undefined ? `← ${this.kwh(this.today.exported, 1)} kWh` : ""}</text>
+      <text x="86" y="257" class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>`);
   }
 
   /** The house, ringed with where its power comes from right now. */
@@ -583,12 +585,12 @@ export class EnergyCard extends LitElement {
     return this.node("battery", this.t("battery"), 210, 390, 46, svg`
       <circle cx="210" cy="390" r="46" class="disc"></circle>
       ${this.ring(210, 390, 46, [[(soc ?? 0) / 100, level(soc)]])}
-      ${this.face("battery", 210, 390, 46, mdiBatteryOutline, 358)}
-      <text x="210" y="400" class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
-      <text x="210" y="418" class="lbl small" text-anchor="middle">${w !== undefined && Math.abs(w) >= 5 ? this.power(Math.abs(w)) : ""}</text>
-      <text x="150" y="420" class="lbl" text-anchor="end">${state}</text>
-      <text x="150" y="438" class="lbl small" text-anchor="end">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>
-      <text x="150" y="455" class="lbl small" text-anchor="end">${this.today.charged !== undefined || this.today.discharged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} · ↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>`);
+      ${this.face("battery", 210, 390, 46, mdiBatteryOutline, 352, 16)}
+      <text x="210" y="385" class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
+      <text x="210" y="403" class="lbl small" text-anchor="middle" style="fill:${CHARGE}">${this.today.charged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} kWh` : ""}</text>
+      <text x="210" y="418" class="lbl small" text-anchor="middle" style="fill:${BATTERY}">${this.today.discharged !== undefined ? `↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>
+      <text x="150" y="420" class="lbl" text-anchor="end">${state}${w !== undefined && Math.abs(w) >= 5 ? ` · ${this.power(Math.abs(w))}` : ""}</text>
+      <text x="150" y="438" class="lbl small" text-anchor="end">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
   }
 
   private atReserve(soc: number) {

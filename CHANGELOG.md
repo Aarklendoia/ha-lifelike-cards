@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.5.0...v0.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* show the price and range unit once ([#23](https://github.com/Aarklendoia/ha-lifelike-cards/issues/23)) ([0ee5f7e](https://github.com/Aarklendoia/ha-lifelike-cards/commit/0ee5f7e1ea5d083a93d27dd82995db5a6996a741))
+
 ## [0.5.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.4.0...v0.5.0) (2026-12-16)
 
 

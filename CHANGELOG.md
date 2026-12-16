@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### Features
+
+* extend the path with the robot's live positions ([#18](https://github.com/Aarklendoia/ha-lifelike-cards/issues/18)) ([9f44d16](https://github.com/Aarklendoia/ha-lifelike-cards/commit/9f44d16886a745fe18e902597e75f4cee4257192))
+
+
+### Bug Fixes
+
+* rename maps with names in UTF-8 bytes and drop the old map images ([#15](https://github.com/Aarklendoia/ha-lifelike-cards/issues/15)) ([e0ac673](https://github.com/Aarklendoia/ha-lifelike-cards/commit/e0ac673af57cfd8a7e9ed3fc92844e66031e416c))
+
 ## [0.3.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.2.0...v0.3.0) (2026-12-16)
 
 

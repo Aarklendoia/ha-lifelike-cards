@@ -1,6 +1,6 @@
 {
   "name": "ha-lifelike-cards",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Home Assistant dashboard cards that look like your actual devices",
   "type": "module",
   "main": "dist/ha-lifelike-cards.js",

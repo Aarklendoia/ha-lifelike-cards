@@ -54,14 +54,15 @@ test("currency codes become symbols", () => {
   assert.equal(currencySymbols("1 ZZZ/kWh", "fr"), "1 ZZZ/kWh");
 });
 
-test("dots move faster with more power", () => {
-  const slow = dotMotion(100, 120), fast = dotMotion(4000, 120);
-  assert.ok(fast.dur < slow.dur);
+test("dots move faster with a bigger share of the flows", () => {
+  const slow = dotMotion(14, 120, 450), fast = dotMotion(400, 120, 450);
+  assert.ok(slow.dur >= fast.dur * 4);
   assert.ok(fast.r > slow.r);
-  assert.equal(dotMotion(-4000, 120).dur, fast.dur);
-  assert.equal(dotMotion(1000, 60).count, 1);
-  assert.equal(dotMotion(1000, 200).count, 2);
-  assert.equal(dotMotion(1000, 120).dur * 4 % 1, 0);
+  assert.equal(dotMotion(-400, 120, 450).dur, fast.dur);
+  assert.equal(dotMotion(4000, 120, 450).dur, dotMotion(450, 120, 450).dur);
+  assert.equal(dotMotion(1000, 60, 1000).count, 1);
+  assert.equal(dotMotion(1000, 200, 1000).count, 2);
+  assert.equal(dotMotion(300, 120, 1000).dur * 4 % 1, 0);
 });
 
 test("each source's power goes where it really goes", () => {

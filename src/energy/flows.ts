@@ -54,12 +54,13 @@ export function forecastBetween(whHours: Record<string, number>, start: number, 
  * How the dots move along a flow of `w` watts over a path `length` long: more power, faster and bigger dots.
  * The time is rounded to a quarter second so that small changes in power do not restart the animation.
  */
-export function dotMotion(w: number, length: number) {
-  const p = Math.sqrt(Math.min(Math.abs(w), 6000) / 6000);
-  const speed = 30 + 230 * p;
+export function dotMotion(w: number, length: number, scale: number) {
+  // Speed follows the flow's share of the scene's biggest flow, so a heat pump's dots outrun a TV's.
+  const p = Math.min(1, Math.abs(w) / Math.max(scale, 1));
+  const speed = 15 + 285 * p;
   return {
     dur: Math.max(0.25, Math.round((length / speed) * 4) / 4),
-    r: Math.round((2.5 + 2 * p) * 2) / 2,
+    r: Math.round((2.5 + 2 * Math.sqrt(p)) * 2) / 2,
     count: Math.max(1, Math.round(length / 90)),
   };
 }

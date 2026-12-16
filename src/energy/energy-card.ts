@@ -18,6 +18,8 @@ export interface EnergyCardConfig {
   images?: { solar?: string; grid?: string; home?: string; battery?: string; car?: string };
   /** The grid's fossil share (%) and carbon intensity. Read from Electricity Maps when left out. */
   carbon?: { fossil?: string; intensity?: string };
+  /** The solar array's peak power, in watts: rings the solar circle with its share and rates the production. */
+  solar?: { peak?: number };
   /** horizontal, vertical, or auto (default): vertical when the card is narrower than 600 px. */
   layout?: "auto" | "horizontal" | "vertical";
 }
@@ -603,11 +605,24 @@ export class EnergyCard extends LitElement {
   }
 
   private renderSolar(w: number | undefined, [cx, cy]: Point) {
+    const peak = this.peakShare(w);
     return this.node("solar", this.t("solar"), cx, cy, 46, svg`
-      <circle cx=${cx} cy=${cy} r="46" class="disc" stroke=${SOLAR}></circle>
+      <circle cx=${cx} cy=${cy} r="46" class="disc" stroke=${peak === undefined ? SOLAR : nothing}></circle>
+      ${peak !== undefined ? this.ring(cx, cy, 46, [[peak, SOLAR]]) : nothing}
       <text x=${cx} y=${cy - 22} class="lbl small" text-anchor="middle">${this.today.solar !== undefined ? `${this.kwh(this.today.solar, 1)} kWh` : ""}</text>
       ${this.face("solar", cx, cy, 46, mdiSolarPowerVariant, cy - 17, 20)}
       <text x=${cx} y=${cy + 26} class="val" text-anchor="middle">${this.power(w)}</text>`);
+  }
+
+  /** The solar power as a share of the array's peak, 0..1, when the peak is set. */
+  private peakShare(w?: number) {
+    const peak = this.config!.solar?.peak;
+    return peak && peak > 0 && w !== undefined ? Math.max(0, Math.min(1, w / peak)) : undefined;
+  }
+
+  /** How good the production is, from its share of the peak. */
+  private productionLevel(share: number): Key {
+    return share < 0.1 ? "production_low" : share < 0.4 ? "production_moderate" : share < 0.75 ? "production_good" : "production_high";
   }
 
   private renderGrid(w: number | undefined, [cx, cy]: Point) {
@@ -635,13 +650,12 @@ export class EnergyCard extends LitElement {
       <text x=${cx} y=${cy + 30} class="val big" text-anchor="middle">${this.power(w)}</text>`);
   }
 
-  /** The battery, ringed with its charge; its state and what is left beside it, or under it when tall. */
+  /** The battery, ringed with its charge; what is left beside it, or under it when tall. */
   private renderBattery(w: number | undefined, [cx, cy]: Point, under: boolean) {
     const b = this.sources("battery")[0];
     const soc = num(this.hass!.states[b?.stat_soc ?? ""]);
-    const state = w === undefined || Math.abs(w) < 5 ? (soc !== undefined && b?.stat_soc && this.atReserve(soc) ? this.t("reserve") : this.t("idle")) : w > 0 ? this.t("discharging") : this.t("charging");
     const cap = b?.capacity;
-    const [lx, ly, anchor] = under ? [cx, cy + 66, "middle"] : [cx - 60, cy + 30, "end"];
+    const [lx, ly, anchor] = under ? [cx, cy + 62, "middle"] : [cx - 60, cy + 34, "end"];
     return this.node("battery", this.t("battery"), cx, cy, 46, svg`
       <circle cx=${cx} cy=${cy} r="46" class="disc"></circle>
       ${this.ring(cx, cy, 46, [[(soc ?? 0) / 100, level(soc)]])}
@@ -649,15 +663,7 @@ export class EnergyCard extends LitElement {
       <text x=${cx} y=${cy - 5} class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
       <text x=${cx} y=${cy + 13} class="lbl small" text-anchor="middle" style="fill:${CHARGE}">${this.today.charged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} kWh` : ""}</text>
       <text x=${cx} y=${cy + 28} class="lbl small" text-anchor="middle" style="fill:${BATTERY}">${this.today.discharged !== undefined ? `↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>
-      <text x=${lx} y=${ly} class="lbl" text-anchor=${anchor}>${state}${w !== undefined && Math.abs(w) >= 5 ? ` · ${this.power(Math.abs(w))}` : ""}</text>
-      <text x=${lx} y=${ly + 18} class="lbl small" text-anchor=${anchor}>${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
-  }
-
-  private atReserve(soc: number) {
-    // A number entity of the battery's device whose name says reserve or backup, else 5 %.
-    const id = this.controls(this.sources("battery")[0]?.stat_soc).find((c) => c.startsWith("number.") && /reserve|réserve|backup|secours/i.test(this.name(c)));
-    const r = num(this.hass!.states[id ?? ""]) ?? 5;
-    return soc <= r + 0.5;
+      <text x=${lx} y=${ly} class="lbl small" text-anchor=${anchor}>${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
   }
 
   private carName(battery: string) {
@@ -801,7 +807,8 @@ export class EnergyCard extends LitElement {
     if (n === "solar") {
       const src = this.sources("solar")[0];
       title = this.t("solar"); main = this.power(this.sum("solar")); info = src?.stat_rate;
-      body = html`<div class="sums">
+      const share = this.peakShare(this.sum("solar"));
+      body = html`${share !== undefined ? html`<div class="hd"><span class="num">${this.t("of_peak", { pct: Math.round(share * 100) })}</span><span class="muted">${this.t(this.productionLevel(share))}</span></div>` : nothing}<div class="sums">
         <div><div class="muted small">${this.t("solar_today")}</div><div class="num">${this.kwh(this.today.solar)} kWh</div></div>
         <div><div class="muted small">${this.t("forecast_today")}</div><div class="num">${this.kwh(this.dayForecast(0))} kWh</div></div>
         <div><div class="muted small">${this.t("forecast_tomorrow")}</div><div class="num">${this.kwh(this.dayForecast(1))} kWh</div></div>
@@ -934,7 +941,7 @@ export class EnergyCard extends LitElement {
     .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #9aa0a6; box-sizing: border-box; }
     .body { display: grid; gap: 16px; }
     @container (min-width: 860px) { .body { grid-template-columns: minmax(0, 820px) 340px; justify-content: center; } }
-    .scene { background: var(--mc-soft); border-radius: 12px; }
+    .scene { background: var(--mc-soft); border-radius: 12px; display: flex; align-items: center; }
     .scene svg { display: block; width: 100%; height: auto; }
     .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .box { border: 1px solid var(--mc-line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }

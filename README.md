@@ -104,6 +104,7 @@ which recorded them from the Roborock app.
 - **The grid's carbon**, from the Electricity Maps integration: a thin ring inside the grid circle shows its low-carbon and fossil shares right now. Tap the grid for those shares, the carbon intensity and today's low-carbon energy, counted as Home Assistant's Energy dashboard does.
 - **Today's totals** in the circles, both ways: produced on the solar one, bought (→) and sold (←) on the grid one, used on the house, stored (↓) and taken back (↑) on the battery, today's water on its own. The grid's power turns purple while it sells. The panels add the rest: cost and earnings, the share the house covered without the grid.
 - **Fits a phone**: when the card is narrower than 600 px, the drawing turns a quarter, with the grid on top, the battery and solar on either side, and the consumers in two columns under the house.
+- **How hard the sun works**: with the array's peak power set (`solar.peak`), a ring around the solar circle shows the power's share of it, and its panel rates the production (low, moderate, good, high).
 - **The battery's charge** as a ring, and each pack's charge, health, cycles and temperature in its panel.
 - **Tap a device** for its details in the side panel: battery packs (charge, health, cycles, temperature), the device's settings (numbers, switches, selects), the solar forecast by hour, today's grid energy bought and sold, what the battery stored and gave back today, a water or gas source's volume and price, every consumer of the house.
 - With [**Tempo Planner**](https://github.com/Aarklendoia/ha-tempo-planner): today's and tomorrow's Tempo colours, **tonight's plan** (battery, car, dishwasher) with its live progress against the plan, and **load shedding**.
@@ -114,6 +115,8 @@ which recorded them from the Roborock app.
 type: custom:lifelike-energy-card
 consumers: 4          # biggest consumers drawn (default 4)
 layout: auto          # auto (default), horizontal or vertical
+solar:                # optional: the array's peak power, in watts
+  peak: 4800
 car:                  # optional: read from Tempo Planner when left out (admins)
   name: Scenic
   battery: sensor.car_battery

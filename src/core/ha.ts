@@ -14,6 +14,7 @@ export interface HomeAssistant {
   user?: { is_admin?: boolean };
   /** REST call to /api/<path>, with the user's session. */
   callApi?<T = any>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, data?: object): Promise<T>;
+  callWS?<T = any>(msg: { type: string; [key: string]: unknown }): Promise<T>;
   callService(domain: string, service: string, data?: object, target?: object, notifyOnError?: boolean, returnResponse?: boolean): Promise<any>;
   formatEntityState?(e: HassEntity, state?: string): string;
   formatEntityAttributeValue?(e: HassEntity, attr: string, value?: any): string;

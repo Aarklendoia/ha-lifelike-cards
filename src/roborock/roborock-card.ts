@@ -506,7 +506,29 @@ export class RoborockCard extends LitElement {
     await this.call("homeassistant", "reload_config_entry", {}, this.config!.entity);
     const image = this.found.maps[0];
     if (image) await this.call("homeassistant", "reload_config_entry", {}, image);
+    await this.dropOldImages();
     this.names = undefined;
+  }
+
+  /**
+   * Both integrations key a map's image on the map's name ("<robot>_map_<name>",
+   * "<robot>_custom_map_<name>"): a renamed or deleted map leaves its old image behind for good.
+   * Remove those of this robot from the entity registry.
+   */
+  private async dropOldImages() {
+    const hass = this.hass!;
+    if (!hass.callWS) return;
+    const r = await hass.callService("roborock", "get_maps", {}, { entity_id: this.config!.entity }, false, true);
+    const names = new Set<string>(((r as any)?.response?.[this.config!.entity]?.maps ?? []).map((m: any) => m.name || `Map ${m.flag}`));
+    const devices = new Set([this.config!.entity, ...this.found.maps].map((id) => hass.entities?.[id]?.device_id).filter(Boolean));
+    const entries = await hass.callWS<{ entity_id: string; platform: string; device_id?: string; unique_id: string }[]>({ type: "config/entity_registry/list" });
+    for (const e of entries) {
+      const name = /_(?:custom_)?map_(.*)$/.exec(e.unique_id)?.[1];
+      if (e.entity_id.startsWith("image.") && (e.platform === "roborock" || e.platform === "roborock_custom_map")
+        && e.device_id && devices.has(e.device_id) && name !== undefined && names.size && !names.has(name)) {
+        await hass.callWS({ type: "config/entity_registry/remove", entity_id: e.entity_id });
+      }
+    }
   }
 
   private mapAsk(text: string, go: string, done: string, c: MapCommand, reload = true) {

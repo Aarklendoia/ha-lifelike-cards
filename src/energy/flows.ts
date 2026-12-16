@@ -57,7 +57,7 @@ export function forecastBetween(whHours: Record<string, number>, start: number, 
 export function dotMotion(w: number, length: number, scale: number) {
   // Speed follows the flow's share of the scene's biggest flow, so a heat pump's dots outrun a TV's.
   const p = Math.min(1, Math.abs(w) / Math.max(scale, 1));
-  const speed = 15 + 285 * p;
+  const speed = 25 + 115 * Math.sqrt(p);
   return {
     dur: Math.max(0.25, Math.round((length / speed) * 4) / 4),
     r: Math.round((2.5 + 2 * Math.sqrt(p)) * 2) / 2,

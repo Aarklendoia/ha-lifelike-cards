@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.2.0...v0.3.0) (2026-12-16)
+
+
+### Features
+
+* manage the robot's maps from the card ([#12](https://github.com/Aarklendoia/ha-lifelike-cards/issues/12)) ([97e2a14](https://github.com/Aarklendoia/ha-lifelike-cards/commit/97e2a14fbc6cdc869975c3d531deff1115ee24e8))
+* remember the 2D/3D view and switch every card of the robot at once ([#10](https://github.com/Aarklendoia/ha-lifelike-cards/issues/10)) ([12828ea](https://github.com/Aarklendoia/ha-lifelike-cards/commit/12828ea98bac1ce4b2b21c7d14813c4289c2f341))
+
 ## [0.2.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 

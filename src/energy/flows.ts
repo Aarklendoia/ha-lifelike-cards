@@ -50,7 +50,19 @@ export function forecastBetween(whHours: Record<string, number>, start: number, 
 }
 
 /** A flow line's width, from its power: thin for a trickle, thick past a few kilowatts. */
-export const flowWidth = (w: number) => 1.5 + 4.5 * Math.sqrt(Math.min(Math.abs(w), 5000) / 5000);
+/**
+ * How the dots move along a flow of `w` watts over a path `length` long: more power, faster and bigger dots.
+ * The time is rounded to a quarter second so that small changes in power do not restart the animation.
+ */
+export function dotMotion(w: number, length: number) {
+  const p = Math.sqrt(Math.min(Math.abs(w), 6000) / 6000);
+  const speed = 30 + 230 * p;
+  return {
+    dur: Math.max(0.25, Math.round((length / speed) * 4) / 4),
+    r: Math.round((2.5 + 2 * p) * 2) / 2,
+    count: Math.max(1, Math.round(length / 90)),
+  };
+}
 
 /** A unit with its currency code shown as the currency's symbol, as the language writes it: "EUR/kWh" becomes "€/kWh". */
 export function currencySymbols(text: string, lang?: string): string {
@@ -62,4 +74,31 @@ export function currencySymbols(text: string, lang?: string): string {
       return code;
     }
   });
+}
+
+export interface Split {
+  solarToHome: number; solarToBattery: number; solarToGrid: number;
+  gridToHome: number; gridToBattery: number;
+  batteryToHome: number; batteryToGrid: number;
+}
+
+/**
+ * Where each source's power goes, from the three meters: solar (produced), grid (positive when importing)
+ * and battery (positive when discharging). Solar feeds the house first, then the battery, then the grid;
+ * what the battery takes beyond the sun comes from the grid, and export beyond the sun comes from the battery.
+ */
+export function split(solar = 0, grid = 0, battery = 0): Split {
+  const sun = Math.max(0, solar);
+  const imp = Math.max(0, grid), exp = Math.max(0, -grid);
+  const dis = Math.max(0, battery), ch = Math.max(0, -battery);
+  const solarToGrid = Math.min(sun, exp);
+  const solarToBattery = Math.min(sun - solarToGrid, ch);
+  const gridToBattery = Math.min(imp, ch - solarToBattery);
+  const batteryToGrid = Math.min(dis, exp - solarToGrid);
+  return {
+    solarToHome: Math.max(0, sun - solarToGrid - solarToBattery),
+    solarToBattery, solarToGrid,
+    gridToHome: Math.max(0, imp - gridToBattery), gridToBattery,
+    batteryToHome: Math.max(0, dis - batteryToGrid), batteryToGrid,
+  };
 }

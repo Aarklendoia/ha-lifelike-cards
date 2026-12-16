@@ -3,7 +3,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../core/styles";
 import { known, label, moreInfo, num, registerCard, type HassEntity, type HomeAssistant } from "../core/ha";
 import { language, translate, type Key } from "./localize";
-import { along, currencySymbols, flowWidth, forecastBetween, spans, toWatts, topConsumers } from "./flows";
+import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiHomeOutline, mdiPowerPlugOutline, mdiSolarPowerVariant, mdiTransmissionTower } from "@mdi/js";
+import { along, currencySymbols, dotMotion, forecastBetween, spans, split, toWatts, topConsumers, type Split } from "./flows";
 
 export interface EnergyCardConfig {
   type: string;
@@ -22,6 +23,9 @@ type Node = "solar" | "grid" | "home" | "battery" | "car" | `dev:${string}`;
 
 const COLOR = { blue: "#1e5bb8", white: "#ffffff", red: "#c62828" } as Record<string, string>;
 const MINUTE = 60000;
+const SOLAR = "#e8a33d", GRID = "#4a8fd4", BATTERY = "#2e9e6b", CAR = "#3b82c4", USE = "#e07a4f";
+/** A charge's colour: red when low, amber when middling, green otherwise. */
+const level = (v?: number) => (v === undefined ? "var(--secondary-text-color)" : v < 15 ? "#c0392b" : v < 40 ? "#e8a33d" : "#2e9e6b");
 
 @customElement("lifelike-energy-card")
 export class EnergyCard extends LitElement {
@@ -290,32 +294,50 @@ export class EnergyCard extends LitElement {
 
   private open(n: Node) { this.selected = this.selected === n ? undefined : n; }
 
-  private node(n: Node, name: string, box: [number, number, number, number], content: TemplateResult) {
-    const [x, y, w, h] = box;
+  private node(n: Node, name: string, cx: number, cy: number, r: number, content: TemplateResult) {
     const key = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.open(n); } };
     return svg`<g class="node ${this.selected === n ? "on" : ""}" role="button" tabindex="0" aria-label=${this.t("open", { name })} aria-pressed=${this.selected === n}
       @click=${() => this.open(n)} @keydown=${key}>
-      <rect class="hit" x=${x} y=${y} width=${w} height=${h} rx="12"></rect>${content}</g>`;
+      <circle class="hit" cx=${cx} cy=${cy} r=${r + 6}></circle>${content}</g>`;
   }
 
-  private flow(d: string, w: number | undefined, color: string, reverse = false) {
-    const on = w !== undefined && Math.abs(w) >= 5;
-    if (!on) return svg`<path d=${d} class="idle"></path>`;
-    // Faster dots for more power.
-    const dur = 1.6 - 1.2 * Math.min(1, Math.abs(w!) / 4000);
-    return svg`<path d=${d} stroke=${color} stroke-width=${flowWidth(w!) + 3} class="glow"></path>
-      <path d=${d} stroke=${color} stroke-width=${flowWidth(w!)} class="flow ${reverse ? "rev" : ""}" style="animation-duration:${dur}s"></path>`;
+  /** A thin line between two nodes, with dots that travel at the speed of the power, or a dotted grey line when idle. */
+  private flow(d: string, length: number, w: number | undefined, color: string, reverse = false) {
+    if (w === undefined || Math.abs(w) < 5) return svg`<path d=${d} class="idle"></path>`;
+    const { dur, r, count } = dotMotion(w, length);
+    const way = reverse ? { keyPoints: "1;0", keyTimes: "0;1" } : { keyPoints: "0;1", keyTimes: "0;1" };
+    return svg`<path d=${d} stroke=${color} class="line"></path>
+      ${Array.from({ length: count }, (_, i) => svg`<circle r=${r} fill=${color} class="dot">
+        <animateMotion dur=${`${dur}s`} begin=${`${(-dur * i) / count}s`} repeatCount="indefinite" path=${d}
+          keyPoints=${way.keyPoints} keyTimes=${way.keyTimes} calcMode="linear"></animateMotion></circle>`)}`;
   }
 
-  private picture(key: keyof NonNullable<EnergyCardConfig["images"]>, x: number, y: number, w: number, h: number, drawing: TemplateResult) {
+  /** A ring around a node: `parts` are [share 0..1, colour] drawn clockwise from the top over a pale track. */
+  private ring(cx: number, cy: number, r: number, parts: [number, string][], track = true) {
+    const c = 2 * Math.PI * r;
+    let start = 0;
+    return svg`${track ? svg`<circle cx=${cx} cy=${cy} r=${r} class="track"></circle>` : nothing}
+      ${parts.filter(([v]) => v > 0.005).map(([v, color]) => {
+        const len = Math.min(1, v) * c, arc = svg`<circle cx=${cx} cy=${cy} r=${r} class="arc" stroke=${color}
+          stroke-dasharray=${`${len} ${c - len}`} stroke-dashoffset=${-start} transform=${`rotate(-90 ${cx} ${cy})`}></circle>`;
+        start += len;
+        return arc;
+      })}`;
+  }
+
+  /** The node's picture from the `images` option, cut to its circle, or its icon. */
+  private face(key: keyof NonNullable<EnergyCardConfig["images"]>, cx: number, cy: number, r: number, icon: string, iconY: number) {
     const src = this.config!.images?.[key];
-    return src ? svg`<image href=${src} x=${x} y=${y} width=${w} height=${h} preserveAspectRatio="xMidYMid meet"></image>` : drawing;
+    if (src) return svg`<clipPath id=${`clip-${key}`}><circle cx=${cx} cy=${cy} r=${r - 3}></circle></clipPath>
+      <image href=${src} x=${cx - r} y=${cy - r} width=${r * 2} height=${r * 2} preserveAspectRatio="xMidYMid slice" clip-path=${`url(#clip-${key})`} class="photo"></image>`;
+    return svg`<path d=${icon} transform=${`translate(${cx - 12} ${iconY})`} class="icon"></path>`;
   }
 
   private renderScene() {
     const solar = this.sum("solar"), grid = this.sum("grid"), battery = this.sum("battery");
     const parts = [solar, grid, battery].filter((x): x is number => x !== undefined);
     const home = parts.length ? parts.reduce((a, b) => a + b, 0) : undefined;
+    const f = split(solar, grid, battery);
     const car = this.car();
     const carPower = this.watts(car?.power);
     const { shown, other } = topConsumers(this.devices(), this.config!.consumers ?? 4, home, carPower);
@@ -325,76 +347,85 @@ export class EnergyCard extends LitElement {
       ...(car?.battery ? [{ n: "car" as Node, name: car.name ?? this.carName(car.battery), w: carPower, car: true }] : []),
     ];
     const hasSolar = this.sources("solar").length > 0, hasGrid = this.sources("grid").length > 0, hasBattery = this.sources("battery").length > 0;
-    const step = rows.length > 1 ? 400 / (rows.length - 1) : 0;
-    return html`<svg viewBox="0 0 720 520" role="group" aria-label=${this.t("title")}>
-      ${hasSolar ? this.flow("M360 118 L360 206", solar, "#e8a33d") : nothing}
-      ${hasGrid ? this.flow("M132 262 L296 262", grid, "#4a6fa5", (grid ?? 0) < 0) : nothing}
-      ${hasBattery ? this.flow("M360 400 L360 324", battery, "#2e9e6b", (battery ?? 0) < 0) : nothing}
+    const top = 44, bottom = 416, step = rows.length > 1 ? (bottom - top) / (rows.length - 1) : 0;
+    const rowY = (i: number) => (rows.length > 1 ? top + i * step : 230);
+    // A flow drawn only between nodes that exist; the grid and battery flows run either way on the same path.
+    const link = (on: boolean, d: string, length: number, w: number, color: string, reverse = false) => (on ? this.flow(d, length, w, color, reverse) : nothing);
+    const gb = f.gridToBattery || f.batteryToGrid;
+    return html`<svg viewBox="0 0 720 470" role="group" aria-label=${this.t("title")}>
+      ${link(hasSolar, "M246 104 Q332 104 332 190", 150, f.solarToHome, SOLAR)}
+      ${link(hasSolar && hasBattery, "M210 116 L210 344", 228, f.solarToBattery, SOLAR)}
+      ${link(hasSolar && hasGrid, "M174 104 Q108 104 108 190", 150, f.solarToGrid, SOLAR)}
+      ${link(hasGrid, "M132 230 L304 230", 172, f.gridToHome, GRID)}
+      ${link(hasGrid && hasBattery, "M108 270 Q108 356 174 356", 150, gb, f.batteryToGrid ? BATTERY : GRID, !!f.batteryToGrid)}
+      ${link(hasBattery, "M246 356 Q332 356 332 270", 150, f.batteryToHome, BATTERY)}
       ${rows.map((r, i) => {
-        const y = 60 + i * step, sy = 262 + (i - (rows.length - 1) / 2) * 10;
-        return this.flow(`M426 ${sy} C510 ${sy} 510 ${y} 588 ${y}`, r.w, r.car ? "#3b82c4" : "#e07a4f");
+        const y = rowY(i), sy = 230 + (i - (rows.length - 1) / 2) * 12;
+        return this.flow(`M415 ${sy} C475 ${sy} 475 ${y} 522 ${y}`, 130 + Math.abs(y - sy) * 0.5, r.w, r.car ? CAR : USE);
       })}
       ${hasSolar ? this.renderSolar(solar) : nothing}
       ${hasGrid ? this.renderGrid(grid) : nothing}
-      ${this.renderHome(home)}
+      ${this.renderHome(home, f)}
       ${hasBattery ? this.renderBattery(battery) : nothing}
       ${rows.map((r, i) => {
-        const y = 60 + i * step;
-        const name = r.name.length > 17 ? `${r.name.slice(0, 16)}…` : r.name;
+        const y = rowY(i);
+        const name = r.name.length > 16 ? `${r.name.slice(0, 15)}…` : r.name;
         if (r.car) return this.renderCar(y, name, r.w);
-        return this.node(r.n, r.name, [592, y - 26, 124, 50], svg`
-          <text x="602" y=${y - 5} class="lbl">${name}</text>
-          <text x="602" y=${y + 15} class="val">${this.power(r.w)}</text>`);
+        return this.node(r.n, r.name, 546, y, 24, svg`
+          <circle cx="546" cy=${y} r="24" class="disc" stroke=${USE}></circle>
+          <path d=${r.n === "home" ? mdiDotsHorizontal : mdiPowerPlugOutline} transform=${`translate(534 ${y - 12})`} class="icon"></path>
+          <text x="578" y=${y - 4} class="lbl">${name}</text>
+          <text x="578" y=${y + 15} class="val">${this.power(r.w)}</text>`);
       })}
     </svg>`;
   }
 
   private renderSolar(w?: number) {
-    return this.node("solar", this.t("solar"), [286, 8, 148, 108], svg`
-      ${this.picture("solar", 300, 14, 120, 62, svg`<path d="M314 70 L334 22 L406 22 L386 70 Z" class="panel"></path>
-        <path d="M330 38 L400 38 M322 54 L393 54 M352 22 L340 70 M370 22 L358 70 M388 22 L376 70" class="cells"></path>
-        <circle cx="414" cy="18" r="6" class="sun"></circle>`)}
-      <text x="360" y="94" class="lbl" text-anchor="middle">${this.t("solar")}</text>
-      <text x="374" y="160" class="val solar">${this.power(w)}</text>`);
+    return this.node("solar", this.t("solar"), 210, 70, 46, svg`
+      <circle cx="210" cy="70" r="46" class="disc" stroke=${SOLAR}></circle>
+      ${this.face("solar", 210, 70, 46, mdiSolarPowerVariant, 38)}
+      <text x="210" y="88" class="val" text-anchor="middle">${this.power(w)}</text>
+      <text x="150" y="40" class="lbl" text-anchor="end">${this.t("solar")}</text>`);
   }
 
   private renderGrid(w?: number) {
     const cost = this.today.cost;
-    return this.node("grid", this.t("grid"), [16, 186, 124, 162], svg`
-      ${this.picture("grid", 46, 194, 64, 82, svg`<path d="M78 198 L62 274 M78 198 L94 274 M68 246 L88 246 M65 260 L91 260 M72 226 L84 226 M56 214 L100 214" class="line"></path>`)}
-      <text x="78" y="294" class="lbl" text-anchor="middle">${this.t("grid")}</text>
-      <text x="78" y="316" class="val grid" text-anchor="middle">${this.power(w === undefined ? undefined : Math.abs(w))}</text>
-      <text x="78" y="336" class="lbl small" text-anchor="middle">${w !== undefined && w < -5 ? this.t("exporting") : cost !== undefined ? this.t("cost_today", { cost: this.money(cost) }) : ""}</text>`);
+    const exporting = w !== undefined && w < -5;
+    return this.node("grid", this.t("grid"), 86, 230, 46, svg`
+      <circle cx="86" cy="230" r="46" class="disc" stroke=${GRID}></circle>
+      ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 196)}
+      <text x="86" y="242" class="val" text-anchor="middle">${this.power(w === undefined ? undefined : Math.abs(w))}</text>
+      <text x="86" y="259" class="lbl small" text-anchor="middle">${exporting ? this.t("exporting") : cost !== undefined ? this.money(cost) : ""}</text>
+      <text x="24" y="168" class="lbl">${this.t("grid")}</text>`);
   }
 
-  private renderHome(w?: number) {
-    return this.node("home", this.t("home"), [292, 200, 136, 126], svg`
-      ${this.picture("home", 296, 204, 128, 116, svg`<path d="M298 252 L360 206 L422 252 L422 318 L298 318 Z" class="house"></path>`)}
-      <text x="360" y="284" class="lbl" text-anchor="middle">${this.t("home")}</text>
-      <text x="360" y="308" class="val big" text-anchor="middle">${this.power(w)}</text>`);
+  /** The house, ringed with where its power comes from right now. */
+  private renderHome(w: number | undefined, f: Split) {
+    const from: [number, string][] = [[f.solarToHome, SOLAR], [f.gridToHome, GRID], [f.batteryToHome, BATTERY]];
+    const total = from.reduce((s, [v]) => s + v, 0);
+    return this.node("home", this.t("home"), 360, 230, 56, svg`
+      <circle cx="360" cy="230" r="56" class="disc"></circle>
+      ${total > 0 ? this.ring(360, 230, 56, from.map(([v, c]) => [v / total, c]), false) : nothing}
+      ${this.face("home", 360, 230, 56, mdiHomeOutline, 192)}
+      <text x="360" y="234" class="lbl small" text-anchor="middle">${this.t("home")}</text>
+      <text x="360" y="256" class="val big" text-anchor="middle">${this.power(w)}</text>`);
   }
 
-  /** The battery as installed: the inverter on top, then each pack with its own charge. */
+  /** The battery, ringed with its charge. */
   private renderBattery(w?: number) {
     const b = this.sources("battery")[0];
     const soc = num(this.hass!.states[b?.stat_soc ?? ""]);
-    const packs = this.packs();
-    const levels = packs.length ? packs.map((p) => p.soc ?? soc) : [soc];
-    const n = levels.length, ph = Math.min(32, 78 / n), top = 402, pw = 56, x = 360 - pw / 2, tx = x + pw + 14;
-    const level = (v?: number) => (v === undefined ? "" : v < 15 ? "low" : v < 40 ? "mid" : "ok");
     const state = w === undefined || Math.abs(w) < 5 ? (soc !== undefined && b?.stat_soc && this.atReserve(soc) ? this.t("reserve") : this.t("idle")) : w > 0 ? this.t("discharging") : this.t("charging");
     const cap = b?.capacity;
-    return this.node("battery", this.t("battery"), [x - 8, 396, 200, 120], svg`
-      ${this.picture("battery", x - 10, top, pw + 20, 22 + n * (ph + 3), svg`
-        <rect x=${x} y=${top} width=${pw} height="18" rx="4" class="unit"></rect>
-        <rect x=${x + 8} y=${top + 7} width=${pw - 16} height="3" rx="1.5" class=${`led ${level(soc)}`}></rect>
-        ${levels.map((v, i) => svg`
-          <rect x=${x} y=${top + 21 + i * (ph + 3)} width=${pw} height=${ph} rx="4" class="unit"></rect>
-          <rect x=${x + 4} y=${top + 21 + i * (ph + 3) + 4} width=${Math.max(0, ((pw - 8) * (v ?? 0)) / 100)} height=${ph - 8} rx="2" class=${`fill ${level(v)}`}></rect>`)}`)}
-      <text x=${tx} y=${top + 20} class="val">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
-      <text x=${tx} y=${top + 38} class="lbl small">${this.t("battery")} · ${state}</text>
-      <text x=${tx} y=${top + 54} class="lbl small">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>
-      ${w !== undefined && Math.abs(w) >= 5 ? svg`<text x=${tx} y=${top + 70} class="lbl small">${this.power(Math.abs(w))}</text>` : nothing}`);
+    return this.node("battery", this.t("battery"), 210, 390, 46, svg`
+      <circle cx="210" cy="390" r="46" class="disc"></circle>
+      ${this.ring(210, 390, 46, [[(soc ?? 0) / 100, level(soc)]])}
+      ${this.face("battery", 210, 390, 46, mdiBatteryOutline, 358)}
+      <text x="210" y="400" class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
+      <text x="210" y="418" class="lbl small" text-anchor="middle">${w !== undefined && Math.abs(w) >= 5 ? this.power(Math.abs(w)) : ""}</text>
+      <text x="150" y="420" class="lbl" text-anchor="end">${this.t("battery")}</text>
+      <text x="150" y="438" class="lbl small" text-anchor="end">${state}</text>
+      <text x="150" y="455" class="lbl small" text-anchor="end">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
   }
 
   private atReserve(soc: number) {
@@ -416,10 +447,13 @@ export class EnergyCard extends LitElement {
     const plug = this.hass!.states[car.plugged ?? ""];
     const charging = w !== undefined && w > 100;
     const sub = [range !== undefined ? this.t("range", { km: Math.round(range) }) : "", charging ? this.power(w) : plug ? this.t(plug.state === "on" ? "plugged" : "unplugged") : ""].filter(Boolean).join(" · ");
-    return this.node("car", name, [592, y - 30, 124, 64], svg`
-      <text x="602" y=${y - 9} class="lbl">${name}</text>
-      <text x="602" y=${y + 11} class="val">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
-      <text x="602" y=${y + 27} class="lbl small">${sub}</text>`);
+    return this.node("car", name, 546, y, 24, svg`
+      <circle cx="546" cy=${y} r="24" class="disc"></circle>
+      ${this.ring(546, y, 24, [[(soc ?? 0) / 100, CAR]])}
+      ${this.face("car", 546, y, 24, mdiCarElectricOutline, y - 12)}
+      <text x="578" y=${y - 4} class="lbl">${name}</text>
+      <text x="578" y=${y + 14} class="val">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
+      <text x="578" y=${y + 31} class="lbl small">${sub}</text>`);
   }
 
   // --- Side panel: tonight, shedding, today --------------------------------------
@@ -630,26 +664,20 @@ export class EnergyCard extends LitElement {
     .node:hover .hit { fill: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
     .node:focus-visible .hit, .node.on .hit { stroke: var(--mc-accent); }
     text { fill: var(--primary-text-color); font-family: inherit; }
-    .lbl { fill: var(--secondary-text-color); font-size: 13px; }
-    .lbl.small { font-size: 11.5px; }
-    .val { font-size: 16px; font-weight: 700; }
-    .val.big { font-size: 21px; }
-    .val.solar { fill: color-mix(in srgb, #e8a33d 70%, var(--primary-text-color)); font-size: 18px; }
-    .val.grid { fill: color-mix(in srgb, #4a6fa5 70%, var(--primary-text-color)); font-size: 18px; }
-    .panel { fill: #2e3e57; }
-    .cells { stroke: #8fa6c8; stroke-width: 1.2; fill: none; }
-    .sun { fill: #e8a33d; }
-    .line { stroke: var(--secondary-text-color); stroke-width: 2.5; fill: none; stroke-linecap: round; }
-    .house { fill: var(--card-background-color, #fff); stroke: var(--secondary-text-color); stroke-width: 2.5; stroke-linejoin: round; }
-    rect.unit { fill: color-mix(in srgb, var(--card-background-color, #fff) 70%, #d9dde2); stroke: color-mix(in srgb, var(--secondary-text-color) 60%, transparent); stroke-width: 1.5; }
-    .fill.ok, .led.ok { fill: #2e9e6b; } .fill.mid, .led.mid { fill: #e8a33d; } .fill.low, .led.low { fill: #c0392b; }
+    .lbl { fill: var(--secondary-text-color); font-size: 14px; }
+    .lbl.small { font-size: 12px; }
+    .val { font-size: 16px; font-weight: 600; }
+    .val.big { font-size: 20px; }
+    .disc { fill: var(--card-background-color, #fff); stroke-width: 2.5; }
+    .disc:not([stroke]) { stroke: none; }
+    .track { fill: none; stroke: var(--mc-line); stroke-width: 2.5; }
+    .arc { fill: none; stroke-width: 3; }
+    .icon { fill: var(--secondary-text-color); }
+    .photo { opacity: 0.35; }
     path { fill: none; }
-    .idle { stroke: var(--secondary-text-color); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.6; }
-    .glow { opacity: 0.18; stroke-linecap: round; }
-    .flow { stroke-dasharray: 3 9; stroke-linecap: round; animation: flow 1s linear infinite; }
-    .flow.rev { animation-direction: reverse; }
-    @keyframes flow { to { stroke-dashoffset: -12; } }
-    @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+    .line { stroke-width: 1.5; opacity: 0.55; }
+    .idle { stroke: var(--secondary-text-color); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.5; }
+    @media (prefers-reduced-motion: reduce) { .dot { display: none; } .line { opacity: 0.9; } }
     /* Tonight */
     .plan { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; align-items: center; }
     .ticks { position: relative; height: 14px; font-size: 11px; color: var(--secondary-text-color); }

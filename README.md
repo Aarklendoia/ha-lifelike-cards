@@ -95,9 +95,10 @@ which recorded them from the Roborock app.
   <img src="docs/energy-dark.png" alt="Energy card, dark theme, during a planned night" width="420">
 </p>
 
-- **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car.
+- **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car: each source's power is drawn where it really goes (sun to the battery, grid to the battery at night…), with dots that move faster when more power flows.
+- **Where the house's power comes from**: the ring around the house shows each source's share.
 - **Nothing to list**: the card reads the grid, solar, battery and devices from the **Energy dashboard**'s settings.
-- **The battery as installed**: the inverter, then each pack with its own charge.
+- **The battery's charge** as a ring, and each pack's charge, health, cycles and temperature in its panel.
 - **Tap a device** for its details in the side panel: battery packs (charge, health, cycles, temperature), the device's settings (numbers, switches, selects), the solar forecast by hour, today's grid energy and cost, every consumer of the house.
 - With [**Tempo Planner**](https://github.com/Aarklendoia/ha-tempo-planner): today's and tomorrow's Tempo colours, **tonight's plan** (battery, car, dishwasher) with its live progress against the plan, and **load shedding**.
 
@@ -112,7 +113,7 @@ car:                  # optional: read from Tempo Planner when left out (admins)
   range: sensor.car_range
   plugged: binary_sensor.car_plugged
   power: sensor.charger_power
-images:               # optional pictures in place of the drawings
+images:               # optional pictures, shown faintly inside the circles
   battery: /local/lifelike-cards/battery.webp
 ```
 

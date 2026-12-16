@@ -3,12 +3,20 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({ entryPoints: ["src/energy/flows.ts"], bundle: true, format: "esm", write: false });
-const { toWatts, topConsumers, along, spans, forecastBetween, currencySymbols, dotMotion, split } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
+const { toWatts, topConsumers, along, spans, forecastBetween, currencySymbols, dotMotion, split, toLitresPerMinute } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 test("powers in watts", () => {
   assert.equal(toWatts(0.474, "kW"), 474);
   assert.equal(toWatts(452, "W"), 452);
   assert.equal(toWatts(12), 12);
+});
+
+test("flow rates in litres per minute", () => {
+  assert.equal(toLitresPerMinute(12, "L/min"), 12);
+  assert.equal(toLitresPerMinute(0.6, "m³/h"), 10);
+  assert.equal(toLitresPerMinute(120, "L/h"), 2);
+  assert.equal(toLitresPerMinute(0.5, "L/s"), 30);
+  assert.equal(toLitresPerMinute(3), 3);
 });
 
 test("the biggest consumers, and the rest of the house", () => {

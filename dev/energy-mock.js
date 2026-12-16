@@ -1,5 +1,6 @@
 // Test bench of the energy card, with a made-up house. URL options: dark, lang=fr, night (in the middle of a
-// planned night: the battery charges from the grid), user (not an admin), red (a red day, load shedding at work).
+// planned night: the battery charges from the grid), user (not an admin), red (a red day, load shedding at work),
+// gas (a gas meter too), nowater (no water meters).
 import * as mdi from "../node_modules/@mdi/js/mdi.js";
 import "../dist/ha-lifelike-cards.js";
 const q = new URLSearchParams(location.search);
@@ -52,6 +53,15 @@ add("binary_sensor.car_plug", night ? "on" : "off", { device_class: "plug", frie
 add("number.car_target", 80, { friendly_name: "Hatchback Charge target", min: 55, max: 100, step: 5, unit_of_measurement: "%" }, { device: "car" });
 add("sensor.price", red ? 0.7295 : 0.1921, { unit_of_measurement: "EUR/kWh", friendly_name: "Price" });
 add("sensor.grid_import_cost", 1.61, { unit_of_measurement: "EUR" });
+// Water: mains with a price, and a rainwater tank; gas on demand.
+const water = !q.has("nowater"), gas = q.has("gas");
+const LPM = { unit_of_measurement: "L/min", device_class: "volume_flow_rate" };
+add("sensor.mains_flow", night ? 0 : 7.8, { ...LPM, friendly_name: "Mains water flow" });
+add("sensor.rain_flow", night ? 0 : 2.4, { ...LPM, friendly_name: "Rainwater flow" });
+add("sensor.shower_flow", night ? 0 : 7.8, { ...LPM, friendly_name: "Shower flow" });
+add("sensor.garden_flow", 0, { ...LPM, friendly_name: "Garden tap flow" });
+add("sensor.toilets_flow", night ? 0 : 2.4, { ...LPM, friendly_name: "Toilets flow" });
+add("sensor.gas_flow", night ? 0 : 0.9, { unit_of_measurement: "m³/h", device_class: "volume_flow_rate", friendly_name: "Gas flow" });
 // Tempo Planner.
 const tp = (id, state, key, a = {}) => add(id, state, a, { device: "tp", platform: "tempo_planner", key });
 tp("sensor.tp_today", red ? "red" : "white", "today_color");
@@ -74,7 +84,19 @@ const prefs = {
     { type: "solar", stat_energy_from: "sensor.solar_energy", stat_rate: "sensor.solar_power", config_entry_solar_forecast: ["fc"] },
     { type: "battery", stat_energy_from: "sensor.bat_out", stat_energy_to: "sensor.bat_in", stat_rate: "sensor.battery_power", stat_soc: "sensor.battery_soc", capacity: 10.24 },
     { type: "grid", stat_energy_from: "sensor.grid_import", stat_rate: "sensor.grid_power", entity_energy_price: "sensor.price" },
+    ...(water ? [
+      { type: "water", name: "Mains water", stat_energy_from: "sensor.mains_water", stat_rate: "sensor.mains_flow", number_energy_price: 4.2 },
+      { type: "water", name: "Rainwater", stat_energy_from: "sensor.rain_water", stat_rate: "sensor.rain_flow" },
+    ] : []),
+    ...(gas ? [{ type: "gas", name: "Gas", stat_energy_from: "sensor.gas_meter", stat_rate: "sensor.gas_flow", number_energy_price: 1.12 }] : []),
   ],
+  device_consumption_water: water ? [
+    { name: "Shower", stat_consumption: "sensor.shower_water", stat_rate: "sensor.shower_flow" },
+    { name: "Garden tap", stat_consumption: "sensor.garden_water", stat_rate: "sensor.garden_flow" },
+    { name: "Toilets", stat_consumption: "sensor.toilets_water", stat_rate: "sensor.toilets_flow" },
+    { name: "Washing machine", stat_consumption: "sensor.washer_water" },
+  ] : [],
+  device_consumption_gas: [],
   device_consumption: [
     ...devs.map(([n], i) => ({ name: n, stat_consumption: `sensor.dev${i}_energy`, stat_rate: `sensor.dev${i}_power` })),
     { name: "Car", stat_consumption: "sensor.charger_energy", stat_rate: "sensor.charger_power" },
@@ -91,7 +113,13 @@ const hass = {
   async callWS(msg) {
     if (msg.type === "energy/get_prefs") return prefs;
     if (msg.type === "energy/solar_forecast") return { fc: { wh_hours: wh } };
-    if (msg.type === "recorder/statistic_during_period") return { change: { "sensor.solar_energy": 7.42, "sensor.grid_import": 9.4, "sensor.grid_import_cost": 1.61 }[msg.statistic_id] };
+    if (msg.type === "recorder/statistic_during_period") {
+      // Water in litres when asked so, as the recorder converts it; gas in cubic metres.
+      const litres = { "sensor.mains_water": 0.212, "sensor.rain_water": 0.096, "sensor.shower_water": 0.118, "sensor.garden_water": 0.04, "sensor.toilets_water": 0.062, "sensor.washer_water": 0.048 };
+      if (msg.statistic_id in litres) return { change: litres[msg.statistic_id] * (msg.units?.volume === "L" ? 1000 : 1) };
+      return { change: { "sensor.solar_energy": 7.42, "sensor.grid_import": 9.4, "sensor.grid_import_cost": 1.61, "sensor.gas_meter": 3.4 }[msg.statistic_id] };
+    }
+    if (msg.type === "recorder/get_statistics_metadata") return msg.statistic_ids.map((id) => ({ statistic_id: id, statistics_unit_of_measurement: "m³" }));
     if (msg.type === "history/history_during_period") {
       // The battery charged from the start of the night; the car has not started yet.
       return { "sensor.battery_power": [{ s: "-2400", lu: start / 1000 + 300 }], "sensor.charger_power": [{ s: "0", lu: start / 1000 }] };

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.5.1...v0.6.0) (2026-12-16)
+
+
+### Features
+
+* draw each source's power where it really goes ([#26](https://github.com/Aarklendoia/ha-lifelike-cards/issues/26)) ([f40c761](https://github.com/Aarklendoia/ha-lifelike-cards/commit/f40c76162af3561a10eb85a9923c2f4984079b03))
+
 ## [0.5.1](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.5.0...v0.5.1) (2026-12-16)
 
 

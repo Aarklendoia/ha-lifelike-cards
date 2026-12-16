@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../core/styles";
 import { known, label, moreInfo, num, registerCard, type HassEntity, type HomeAssistant } from "../core/ha";
 import { language, translate, type Key } from "./localize";
-import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiFire, mdiHomeOutline, mdiSolarPowerVariant, mdiTransmissionTower, mdiWater, mdiWeatherPouring } from "@mdi/js";
+import { mdiBatteryOutline, mdiCarElectricOutline, mdiDotsHorizontal, mdiFire, mdiHomeOutline, mdiSolarPowerVariant, mdiTransmissionTower, mdiWater } from "@mdi/js";
 import { deviceIcon, type Kind } from "./icons";
 import { along, currencySymbols, dotMotion, forecastBetween, spans, split, toLitresPerMinute, toWatts, topConsumers, type Split } from "./flows";
 
@@ -344,7 +344,7 @@ export class EnergyCard extends LitElement {
     return html`<ha-card>
       ${this.renderHeader()}
       <div class="body">
-        <div class="scene">${this.renderScene()}${this.renderFluid("water")}${this.renderFluid("gas")}</div>
+        <div class="scene">${this.renderScene()}</div>
         <div class="side">${this.selected ? this.renderDetail(this.selected) : [this.renderNight(), this.renderShedding(), this.renderToday()]}</div>
       </div>
     </ha-card>`;
@@ -456,6 +456,8 @@ export class EnergyCard extends LitElement {
       })}
       ${hasSolar ? this.renderSolar(solar) : nothing}
       ${hasGrid ? this.renderGrid(grid) : nothing}
+      ${this.renderFluid("water", 68)}
+      ${this.renderFluid("gas", 392)}
       ${this.renderHome(home, f)}
       ${hasBattery ? this.renderBattery(battery) : nothing}
       ${rows.map((r, i) => {
@@ -471,64 +473,32 @@ export class EnergyCard extends LitElement {
     </svg>`;
   }
 
-  /** Water or gas: its sources on the left, the house ringed with their shares, the biggest consumers on the right. */
-  private renderFluid(k: Fluid) {
+  /** Water above the house and gas below it, like the Energy dashboard: one node ringed with each source's share, its flow running into the house. */
+  private renderFluid(k: Fluid, cy: number) {
     const srcs = this.sources(k);
     if (!srcs.length) return nothing;
     const pal = FLUID[k];
     const items = srcs.map((src, i) => ({
-      src, i, name: this.sourceName(k, src, i), rate: this.litres(src.stat_rate), color: pal.sources[i % pal.sources.length],
-      today: this.fluidToday[src.stat_energy_from ?? ""], cost: this.fluidToday[`cost:${src.stat_energy_from}`],
+      rate: this.litres(src.stat_rate), color: pal.sources[i % pal.sources.length], today: this.fluidToday[src.stat_energy_from ?? ""],
     }));
-    // Shares and dots follow the flow while something runs, today's volumes otherwise.
+    // The ring and the dots follow the flow while something runs, today's volumes otherwise.
     const live = items.some((x) => (x.rate ?? 0) >= 0.01);
     const shares = items.map((x) => (live ? x.rate ?? 0 : x.today ?? 0));
     const sum = shares.reduce((a, b) => a + b, 0);
-    const devs = this.fluidDevices(k)
-      .map((d) => ({ id: d.stat_consumption, rateId: d.stat_rate, name: d.name || this.name(d.stat_rate ?? d.stat_consumption), rate: this.litres(d.stat_rate), today: this.fluidToday[d.stat_consumption] }))
-      .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || (b.today ?? 0) - (a.today ?? 0))
-      .slice(0, this.config!.consumers ?? 4);
-    const rows = Math.max(items.length, devs.length, 1), step = 84, h = 36 + rows * step, cy = h / 2;
-    const at = (i: number, count: number, gap = step) => cy + (i - (count - 1) / 2) * gap;
     const rate = live ? items.reduce((a, x) => a + (x.rate ?? 0), 0) : undefined;
     const today = items.some((x) => x.today !== undefined) ? items.reduce((a, x) => a + (x.today ?? 0), 0) : undefined;
-    const scale = Math.max(0.5, rate ?? 0, ...devs.map((d) => d.rate ?? 0));
-    const vol = (id: string, v?: number) => (v === undefined ? "" : this.volume(k, id, v));
-    return html`<svg class="fluid" viewBox=${`0 0 720 ${h}`} role="group" aria-label=${this.t(k)}>
-      ${items.map((x) => {
-        const y = at(x.i, items.length), ty = at(x.i, items.length, 14);
-        return this.flow(`M234 ${y} C280 ${y} 280 ${ty} 317 ${ty}`, 90 + Math.abs(y - ty) * 0.5, x.rate, x.color, false, scale, 0.01);
-      })}
-      ${devs.map((d, i) => {
-        const y = at(i, devs.length), sy = at(i, devs.length, 12);
-        return this.flow(`M403 ${sy} C470 ${sy} 470 ${y} 524 ${y}`, 125 + Math.abs(y - sy) * 0.5, d.rate, pal.use, false, scale, 0.01);
-      })}
-      ${items.map((x) => {
-        const y = at(x.i, items.length), id = x.src.stat_energy_from ?? "";
-        const sub = [x.src.stat_rate ? vol(id, x.today) : "", x.cost !== undefined ? this.money(x.cost) : ""].filter(Boolean).join(" · ");
-        return this.node(`src:${k}:${x.i}`, x.name, 204, y, 30, svg`
-          <circle cx="204" cy=${y} r="30" class="disc" stroke=${x.color}></circle>
-          <path d=${k === "water" && /rain|pluie|regen/i.test(x.name) ? mdiWeatherPouring : pal.icon} transform=${`translate(192 ${y - 12})`} class="icon"></path>
-          <text x="160" y=${y - 8} class="lbl" text-anchor="end">${x.name}</text>
-          <text x="160" y=${y + 11} class="val" text-anchor="end">${x.src.stat_rate ? this.rateLabel(k, x.rate) : vol(id, x.today) || "—"}</text>
-          <text x="160" y=${y + 28} class="lbl small" text-anchor="end">${sub}</text>`);
-      })}
-      ${this.node(`fhome:${k}`, this.t(k), 360, cy, 44, svg`
-        <circle cx="360" cy=${cy} r="44" class="disc"></circle>
-        ${sum > 0 ? this.ring(360, cy, 44, items.map((x, i) => [shares[i] / sum, x.color]), false) : nothing}
-        <path d=${pal.icon} transform=${`translate(348 ${cy - 34})`} class="icon"></path>
-        <text x="360" y=${cy + 10} class="val" text-anchor="middle">${rate !== undefined ? this.rateLabel(k, rate) : today !== undefined ? this.volume(k, items[0].src.stat_energy_from ?? "", today) : "—"}</text>
-        <text x="360" y=${cy + 27} class="lbl small" text-anchor="middle">${rate !== undefined ? this.t(k) : this.t("today_short")}</text>`)}
-      ${devs.map((d, i) => {
-        const y = at(i, devs.length);
-        const name = d.name.length > 16 ? `${d.name.slice(0, 15)}…` : d.name;
-        return this.node(`fdev:${k}:${d.id}`, d.name, 546, y, 22, svg`
-          <circle cx="546" cy=${y} r="22" class="disc" stroke=${pal.use}></circle>
-          ${this.deviceGlyph(d.rateId ?? d.id, d.name, k, 546, y)}
-          <text x="578" y=${y - 4} class="lbl">${name}</text>
-          <text x="578" y=${y + 15} class="val">${d.rate !== undefined ? this.rateLabel(k, d.rate) : vol(d.id, d.today) || "—"}</text>`);
-      })}
-    </svg>`;
+    const vol = today !== undefined ? this.volume(k, srcs[0].stat_energy_from ?? "", today) : undefined;
+    // The flow runs between the node and the house, on the side of the house it sits.
+    const up = cy < 230, r = 46, a = up ? cy + r : cy - r, b = up ? 174 : 286;
+    const main = items.length > 1 ? pal.use : items[0].color;
+    return svg`${this.flow(`M360 ${a} L360 ${b}`, Math.abs(b - a), rate, main, false, Math.max(0.5, rate ?? 0), 0.01)}
+      ${this.node(`fhome:${k}`, this.t(k), 360, cy, r, svg`
+        <circle cx="360" cy=${cy} r=${r} class="disc" stroke=${items.length > 1 ? "none" : main}></circle>
+        ${items.length > 1 && sum > 0 ? this.ring(360, cy, r, items.map((x, i) => [shares[i] / sum, x.color]), false) : nothing}
+        <path d=${pal.icon} transform=${`translate(348 ${cy - 36})`} class="icon"></path>
+        <text x="360" y=${cy + 9} class="val" text-anchor="middle">${rate !== undefined ? this.rateLabel(k, rate) : vol ?? "—"}</text>
+        <text x="360" y=${cy + 26} class="lbl small" text-anchor="middle">${rate !== undefined ? vol ?? "" : this.t("today_short")}</text>
+        <text x="416" y=${up ? cy - 30 : cy + 40} class="lbl">${this.t(k)}</text>`)}`;
   }
 
   private renderSolar(w?: number) {
@@ -790,11 +760,15 @@ export class EnergyCard extends LitElement {
       </div>`;
     } else if (n.startsWith("fhome:")) {
       const k = n.slice(6) as Fluid;
-      title = this.t(k);
+      const srcs = this.sources(k).map((src, i) => ({ i, name: this.sourceName(k, src, i), id: src.stat_energy_from ?? "", rate: src.stat_rate ? this.litres(src.stat_rate) : undefined }));
+      const rate = srcs.some((x) => x.rate !== undefined) ? srcs.reduce((a, x) => a + (x.rate ?? 0), 0) : undefined;
+      title = this.t(k); main = rate !== undefined ? this.rateLabel(k, rate) : undefined;
       const devs = this.fluidDevices(k).map((d) => ({ d, rate: this.litres(d.stat_rate), today: this.fluidToday[d.stat_consumption] })).sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0) || (b.today ?? 0) - (a.today ?? 0));
-      body = devs.length ? html`<div class="list">${devs.map(({ d, rate, today }) => html`<button class="row link" @click=${() => (this.selected = `fdev:${k}:${d.stat_consumption}`)}>
-        <span>${d.name || this.name(d.stat_rate ?? d.stat_consumption)}</span><b>${d.stat_rate ? this.rateLabel(k, rate) : this.volume(k, d.stat_consumption, today)}</b></button>`)}</div>`
-        : html`<p class="muted small">${this.t("no_fluid_devices")}</p>`;
+      body = html`<h3>${this.t("sources")}</h3><div class="list">${srcs.map((x) => html`<button class="row link" @click=${() => (this.selected = `src:${k}:${x.i}`)}>
+        <span>${x.name}</span>
+        <b>${x.rate !== undefined && x.rate >= 0.01 ? this.rateLabel(k, x.rate) : this.volume(k, x.id, this.fluidToday[x.id])}</b></button>`)}</div>
+        ${devs.length ? html`<h3>${this.t("consumers")}</h3><div class="list">${devs.map(({ d, rate, today }) => html`<button class="row link" @click=${() => (this.selected = `fdev:${k}:${d.stat_consumption}`)}>
+        <span>${d.name || this.name(d.stat_rate ?? d.stat_consumption)}</span><b>${d.stat_rate ? this.rateLabel(k, rate) : this.volume(k, d.stat_consumption, today)}</b></button>`)}</div>` : nothing}`;
     } else if (n.startsWith("fdev:")) {
       const [, k] = n.split(":") as [string, Fluid];
       const id = n.slice(6 + k.length);
@@ -838,7 +812,6 @@ export class EnergyCard extends LitElement {
     @container (min-width: 860px) { .body { grid-template-columns: minmax(0, 1fr) 340px; } }
     .scene { background: var(--mc-soft); border-radius: 12px; }
     .scene svg { display: block; width: 100%; height: auto; }
-    .scene svg.fluid { border-top: 1px solid var(--mc-line); }
     .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .box { border: 1px solid var(--mc-line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
     .box h3 { margin: 0; }

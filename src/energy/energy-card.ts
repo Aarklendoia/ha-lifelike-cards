@@ -491,7 +491,9 @@ export class EnergyCard extends LitElement {
       ${link(hasBattery, "M226 347 Q226 246 306 246", 146, f.batteryToHome, BATTERY)}
       ${rows.map((r, i) => {
         const y = rowY(i), sy = 230 + (i - (rows.length - 1) / 2) * 12;
-        return this.flow(`M415 ${sy} C475 ${sy} 475 ${y} 522 ${y}`, 130 + Math.abs(y - sy) * 0.5, r.w, r.car ? CAR : USE);
+        // Each line leaves from the house's edge at its own height, not from a straight column.
+        const x = Math.round((360 + Math.sqrt(56 ** 2 - (sy - 230) ** 2) - 1) * 10) / 10;
+        return this.flow(`M${x} ${sy} C475 ${sy} 475 ${y} 522 ${y}`, 130 + (415 - x) + Math.abs(y - sy) * 0.5, r.w, r.car ? CAR : USE);
       })}
       ${hasSolar ? this.renderSolar(solar) : nothing}
       ${hasGrid ? this.renderGrid(grid) : nothing}

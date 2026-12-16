@@ -15,7 +15,7 @@ First card: **Roborock** (designed around a Qrevo Curv 2 Flow).
 - **Several floors**: look at one floor without switching the robot's.
 - **Live robot** while cleaning, with the current room highlighted.
 - **Programs** you create, edit and delete from the card: rooms in order, floor, passes, mode, suction, water flow, route.
-- Settings, dock (tanks, washing, drying, emptying), app routines, maintenance.
+- Settings, including do-not-disturb hours, dock (tanks, washing, drying, emptying), app routines, maintenance.
 
 The card is available in English and French, and follows your Home Assistant language.
 

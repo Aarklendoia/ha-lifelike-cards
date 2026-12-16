@@ -30,6 +30,8 @@ const KEYS: Record<string, string> = {
   "binary_sensor:dirty_box_full": "dirty_full",
   "binary_sensor:mop_drying_status": "drying",
   "switch:dnd_switch": "dnd",
+  "time:dnd_start_time": "dnd_start",
+  "time:dnd_end_time": "dnd_end",
   "switch:child_lock": "child_lock",
   "switch:dust_emptying": "do_empty",
   "switch:mop_washing": "do_wash",

@@ -752,7 +752,7 @@ export class RoborockCard extends LitElement {
               (o) => this.run("", () => this.call("vacuum", "set_fan_speed", { fan_speed: o })))
           : nothing}
         ${pick("water", this.t("water"))}${pick("route", this.t("route"))}
-        ${this.toggleRow("dnd", this.t("dnd"))}
+        ${this.toggleRow("dnd", this.t("dnd"))}${this.dndHours()}
       </div>
     </section>`;
   }
@@ -768,6 +768,19 @@ export class RoborockCard extends LitElement {
     if (!known(e)) return nothing;
     return html`<label class="field"><span>${title}</span>
       <input type="checkbox" role="switch" .checked=${e.state === "on"} @change=${() => this.run("", () => this.call("switch", "toggle", {}, e.entity_id))} /></label>`;
+  }
+
+  /** Do-not-disturb hours, set in place. */
+  private dndHours() {
+    const a = this.ent("dnd_start"), b = this.ent("dnd_end");
+    if (!known(a) || !known(b)) return nothing;
+    const input = (e: HassEntity, title: string) => html`<input type="time" aria-label=${title} .value=${e.state.slice(0, 5)}
+      @change=${(ev: Event) => {
+        const v = (ev.target as HTMLInputElement).value;
+        if (v) void this.run("", () => this.call("time", "set_value", { time: `${v}:00` }, e.entity_id));
+      }} />`;
+    return html`<div class="field hours ${this.on("dnd") ? "" : "off"}"><span>${this.t("dnd_hours")}</span>
+      <span class="range">${input(a, this.t("dnd_start"))}<span aria-hidden="true">–</span>${input(b, this.t("dnd_end"))}</span></div>`;
   }
 
   private renderStation() {
@@ -906,7 +919,10 @@ export class RoborockCard extends LitElement {
     .field:last-child { border-bottom: 0; }
     .field select { max-width: 56%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--mc-soft); cursor: pointer; }
     .field option { background: var(--card-background-color, #fff); color: var(--primary-text-color); }
-    .field input { width: 22px; height: 22px; accent-color: var(--mc-accent); cursor: pointer; }
+    .field input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--mc-accent); cursor: pointer; }
+    .hours.off { opacity: 0.6; }
+    .range { display: inline-flex; align-items: center; gap: 6px; }
+    .range input { min-height: 36px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--mc-soft); color: inherit; font: inherit; color-scheme: light dark; }
     .tanks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .tank { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--mc-soft); cursor: pointer; }
     .tank ha-icon { grid-row: span 2; color: var(--mc-ok); }

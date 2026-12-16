@@ -96,6 +96,7 @@ which recorded them from the Roborock app.
 </p>
 
 - **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car: each source's power is drawn where it really goes (sun to the battery, grid to the battery at night…), with dots whose speed follows each flow's share of the power: a heat pump's dots outrun a TV's.
+- **An icon for each kind of device**: the one set on its entity in Home Assistant, otherwise one guessed from its name (heat pump, oven, freezer, TV, shower… in English, French or German).
 - **Where the house's power comes from**: the ring around the house shows each source's share.
 - **Nothing to list**: the card reads the grid, solar, battery and devices from the **Energy dashboard**'s settings.
 - **Water and gas**, when the Energy dashboard has them: each source (mains water, a rainwater tank…) with its flow, today's volume and cost, the house ringed with each source's share, and the biggest water or gas consumers.

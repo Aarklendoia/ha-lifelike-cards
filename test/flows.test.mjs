@@ -85,3 +85,23 @@ test("each source's power goes where it really goes", () => {
   // Unknown meters count as zero.
   assert.equal(split(undefined, 700, undefined).gridToHome, 700);
 });
+
+test("each consumer gets an icon for its kind of device", async () => {
+  const icons = await build({ entryPoints: ["src/energy/icons.ts"], bundle: true, format: "esm", write: false });
+  const { deviceIcon } = await import(`data:text/javascript,${encodeURIComponent(icons.outputFiles[0].text)}`);
+  const mdi = await import("@mdi/js");
+  const cases = {
+    "T.One (unité extérieure)": "mdiHeatPumpOutline", "T.One appoint eau chaude": "mdiWaterBoiler", "Heat pump": "mdiHeatPumpOutline",
+    "Plaque à induction": "mdiStove", "Four Bora X-BO": "mdiToasterOven", "Micro-ondes": "mdiMicrowave",
+    "Lave-linge": "mdiWashingMachine", "Lave-vaisselle": "mdiDishwasher", "Dishwasher": "mdiDishwasher",
+    "Réfrigérateur": "mdiFridgeOutline", "Congélateur": "mdiFridgeIndustrialOutline", "Sèche-serviettes": "mdiHeatingCoil",
+    "Baie réseau": "mdiServerNetwork", "Switch réseau (bureau)": "mdiServerNetwork", "Nintendo Switch 2": "mdiGamepadVariantOutline",
+    "Xbox Série X": "mdiGamepadVariantOutline", "Écran ordinateur": "mdiMonitor", "Ordinateur": "mdiDesktopTowerMonitor",
+    "Imprimante": "mdiPrinter", "Télévision": "mdiTelevision", "Barre de son": "mdiSoundbar",
+    "Caisson + enceintes arrière (estimé)": "mdiSpeaker", "Voiture": "mdiEvStation", "Shower": "mdiShowerHead", "Garden tap": "mdiSprinkler",
+  };
+  for (const [name, icon] of Object.entries(cases)) assert.equal(deviceIcon(name), mdi[icon], name);
+  assert.equal(deviceIcon("Something"), mdi.mdiPowerPlugOutline);
+  assert.equal(deviceIcon("Something", "water"), mdi.mdiFaucet);
+  assert.equal(deviceIcon("Something", "gas"), mdi.mdiFire);
+});

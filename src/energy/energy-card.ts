@@ -301,10 +301,13 @@ export class EnergyCard extends LitElement {
       <circle class="hit" cx=${cx} cy=${cy} r=${r + 6}></circle>${content}</g>`;
   }
 
-  /** A thin line between two nodes, with dots that travel at the speed of the power, or a dotted grey line when idle. */
+  /** The scene's biggest flow, in watts: every flow's dots move at a speed relative to it. */
+  private scale = 1;
+
+  /** A thin line between two nodes, with dots that travel at the speed of the power, or a faded line when idle. */
   private flow(d: string, length: number, w: number | undefined, color: string, reverse = false) {
     if (w === undefined || Math.abs(w) < 5) return svg`<path d=${d} class="idle"></path>`;
-    const { dur, r, count } = dotMotion(w, length);
+    const { dur, r, count } = dotMotion(w, length, this.scale);
     const way = reverse ? { keyPoints: "1;0", keyTimes: "0;1" } : { keyPoints: "0;1", keyTimes: "0;1" };
     return svg`<path d=${d} stroke=${color} class="line"></path>
       ${Array.from({ length: count }, (_, i) => svg`<circle r=${r} fill=${color} class="dot">
@@ -338,6 +341,7 @@ export class EnergyCard extends LitElement {
     const parts = [solar, grid, battery].filter((x): x is number => x !== undefined);
     const home = parts.length ? parts.reduce((a, b) => a + b, 0) : undefined;
     const f = split(solar, grid, battery);
+    this.scale = Math.max(100, home ?? 0, ...Object.values(f));
     const car = this.car();
     const carPower = this.watts(car?.power);
     const { shown, other } = topConsumers(this.devices(), this.config!.consumers ?? 4, home, carPower);
@@ -353,12 +357,12 @@ export class EnergyCard extends LitElement {
     const link = (on: boolean, d: string, length: number, w: number, color: string, reverse = false) => (on ? this.flow(d, length, w, color, reverse) : nothing);
     const gb = f.gridToBattery || f.batteryToGrid;
     return html`<svg viewBox="0 0 720 470" role="group" aria-label=${this.t("title")}>
-      ${link(hasSolar, "M246 104 Q332 104 332 190", 150, f.solarToHome, SOLAR)}
+      ${link(hasSolar, "M226 113 Q226 214 306 214", 146, f.solarToHome, SOLAR)}
       ${link(hasSolar && hasBattery, "M210 116 L210 344", 228, f.solarToBattery, SOLAR)}
-      ${link(hasSolar && hasGrid, "M174 104 Q108 104 108 190", 150, f.solarToGrid, SOLAR)}
+      ${link(hasSolar && hasGrid, "M194 113 Q194 214 129 214", 135, f.solarToGrid, SOLAR)}
       ${link(hasGrid, "M132 230 L304 230", 172, f.gridToHome, GRID)}
-      ${link(hasGrid && hasBattery, "M108 270 Q108 356 174 356", 150, gb, f.batteryToGrid ? BATTERY : GRID, !!f.batteryToGrid)}
-      ${link(hasBattery, "M246 356 Q332 356 332 270", 150, f.batteryToHome, BATTERY)}
+      ${link(hasGrid && hasBattery, "M129 246 Q194 246 194 347", 135, gb, f.batteryToGrid ? BATTERY : GRID, !!f.batteryToGrid)}
+      ${link(hasBattery, "M226 347 Q226 246 306 246", 146, f.batteryToHome, BATTERY)}
       ${rows.map((r, i) => {
         const y = rowY(i), sy = 230 + (i - (rows.length - 1) / 2) * 12;
         return this.flow(`M415 ${sy} C475 ${sy} 475 ${y} 522 ${y}`, 130 + Math.abs(y - sy) * 0.5, r.w, r.car ? CAR : USE);
@@ -676,7 +680,7 @@ export class EnergyCard extends LitElement {
     .photo { opacity: 0.35; }
     path { fill: none; }
     .line { stroke-width: 1.5; opacity: 0.55; }
-    .idle { stroke: var(--secondary-text-color); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.5; }
+    .idle { stroke: var(--secondary-text-color); stroke-width: 1.5; opacity: 0.2; }
     @media (prefers-reduced-motion: reduce) { .dot { display: none; } .line { opacity: 0.9; } }
     /* Tonight */
     .plan { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; align-items: center; }

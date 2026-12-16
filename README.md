@@ -95,7 +95,7 @@ which recorded them from the Roborock app.
   <img src="docs/energy-dark.png" alt="Energy card, dark theme, during a planned night" width="420">
 </p>
 
-- **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car: each source's power is drawn where it really goes (sun to the battery, grid to the battery at night…), with dots that move faster when more power flows.
+- **Live flows** between solar, grid, battery, home, the biggest consumers of the moment and the car: each source's power is drawn where it really goes (sun to the battery, grid to the battery at night…), with dots whose speed follows each flow's share of the power: a heat pump's dots outrun a TV's.
 - **Where the house's power comes from**: the ring around the house shows each source's share.
 - **Nothing to list**: the card reads the grid, solar, battery and devices from the **Energy dashboard**'s settings.
 - **The battery's charge** as a ring, and each pack's charge, health, cycles and temperature in its panel.

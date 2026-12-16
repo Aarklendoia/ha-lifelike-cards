@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.10.0...v0.11.0) (2026-12-16)
+
+
+### Features
+
+* put today's totals in the circles ([#49](https://github.com/Aarklendoia/ha-lifelike-cards/issues/49)) ([3c975ed](https://github.com/Aarklendoia/ha-lifelike-cards/commit/3c975ed22db736f515e4dc6d00d0b4659a69260c))
+
 ## [0.10.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 

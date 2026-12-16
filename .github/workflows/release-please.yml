@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          # As in the owner's other projects: with a personal token, the release
+          # pull request runs its checks at once; the GITHUB_TOKEN's wait for an
+          # approval. Without the secret, the GITHUB_TOKEN.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # The Marketplace (HACS) installs the card from the release asset
+  # ha-lifelike-cards.js. release-please opens the release as a draft, which the
+  # Marketplace ignores, and it is published once the asset is attached:
+  # never a published release without its card.
+  upload:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          gh release upload "$TAG" dist/ha-lifelike-cards.js --clobber
+          gh release edit "$TAG" --draft=false --latest
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,28 @@
+{
+  "name": "ha-lifelike-cards",
+  "version": "0.1.0",
+  "description": "Home Assistant dashboard cards that look like your actual devices",
+  "type": "module",
+  "main": "dist/ha-lifelike-cards.js",
+  "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c -w",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "lit": "^3.3.3",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@mdi/js": "^7.4.47",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "rollup": "^4.71.1",
+    "rollup-plugin-esbuild": "^6.2.1",
+    "typescript": "^7.0.2"
+  }
+}

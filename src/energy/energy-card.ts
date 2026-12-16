@@ -467,11 +467,12 @@ export class EnergyCard extends LitElement {
           keyPoints=${way.keyPoints} keyTimes=${way.keyTimes} calcMode="linear"></animateMotion></circle>`)}`;
   }
 
-  /** A ring around a node: `parts` are [share 0..1, colour] drawn clockwise from the top over a pale track. */
+  /** A ring around a node: `parts` are [share 0..1, colour] drawn clockwise from the top over the first colour, faded. */
   private ring(cx: number, cy: number, r: number, parts: [number, string][], track = true) {
     const c = 2 * Math.PI * r;
     let start = 0;
-    return svg`${track ? svg`<circle cx=${cx} cy=${cy} r=${r} class="track"></circle>` : nothing}
+    // The rest of the ring is its own colour, faded like an idle line.
+    return svg`${track ? svg`<circle cx=${cx} cy=${cy} r=${r} class="rest" stroke=${parts[0]?.[1] ?? nothing}></circle>` : nothing}
       ${parts.filter(([v]) => v > 0.005).map(([v, color]) => {
         const len = Math.min(1, v) * c, arc = svg`<circle cx=${cx} cy=${cy} r=${r} class="arc" stroke=${color}
           stroke-dasharray=${`${len} ${c - len}`} stroke-dashoffset=${-start} transform=${`rotate(-90 ${cx} ${cy})`}></circle>`;
@@ -966,7 +967,7 @@ export class EnergyCard extends LitElement {
     .val.big { font-size: 20px; }
     .disc { fill: var(--card-background-color, #fff); stroke-width: 2.5; }
     .disc:not([stroke]) { stroke: none; }
-    .track { fill: none; stroke: var(--mc-line); stroke-width: 2.5; }
+    .rest { fill: none; stroke-width: 2.5; opacity: 0.3; }
     .arc { fill: none; stroke-width: 3; }
     .icon { fill: var(--secondary-text-color); }
     .glyph { display: block; color: var(--secondary-text-color); --mdc-icon-size: 24px; }

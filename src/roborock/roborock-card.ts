@@ -286,8 +286,10 @@ export class RoborockCard extends LitElement {
   private placeRobot() {
     const m = this.map;
     if (!m || !this.view || this.loadedFloor !== this.floor) return;
-    const p = this.here ? (this.running && this.live ? m.toCell(this.live.x, this.live.y) : m.robot) : undefined;
+    const live = this.here && this.running && this.live ? m.toCell(this.live.x, this.live.y) : undefined;
+    const p = this.here ? live ?? m.robot : undefined;
     this.view.setRobot(p, this.running);
+    this.view.extendPath(live);
   }
 
   /** The map only comes once in a while: in between, ask the robot where it is. */

@@ -24,6 +24,8 @@ const FURN_H = 4;
 const FLAT = 0.02;
 /** The robot and its dock are slightly enlarged: at true scale they would be lost. */
 const SCALE = 1.45;
+/** Longest live step drawn, in 5 cm cells (3 m): the robot covers about 1.5 m between two 5 s polls. */
+const MAX_STEP = 60;
 /** Room kept for the buttons over the map: on the right, or at the bottom on a narrow screen. */
 const PAD = 60;
 export const NARROW = 560;
@@ -51,6 +53,10 @@ export class MapView {
   private floors = new Map<number, MeshLambertMaterial>();
   private colors = new Map<number, string>();
   private pathMesh?: Mesh;
+  /** The path texture, to draw the live positions on between two map images. */
+  private pathPaint?: { ctx: CanvasRenderingContext2D; tex: CanvasTexture; x0: number; y0: number; k: number };
+  /** Last live position drawn, in cells. */
+  private trail?: { x: number; y: number };
   private robot = new Group();
   private dock = new Group();
   private zoneGroup = new Group();
@@ -142,6 +148,7 @@ export class MapView {
     for (const o of this.house.children.filter((c) => c.userData.floor)) { this.clear(o as any); this.house.remove(o); }
     this.floors.clear();
     this.pathMesh = undefined;
+    this.pathPaint = undefined;
     const dark = this.theme.dark;
     this.colors = roomPalette(map, dark);
     for (const r of map.rooms) {
@@ -180,8 +187,8 @@ export class MapView {
     this.draw();
   }
 
+  /** Always built, even without a path yet: the live positions are drawn on it. */
   private buildPath(map: ParsedMap) {
-    if (map.path.empty) return;
     const { width, height, mask } = map.path;
     const b = map.bounds, k = map.cellPx;
     const x0 = Math.max(0, b.x * k), y0 = Math.max(0, b.y * k), w = Math.min(width - x0, b.w * k), h = Math.min(height - y0, b.h * k);
@@ -192,8 +199,9 @@ export class MapView {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++)
         if (mask[(y + y0) * width + x + x0]) img.data.fill(255, (y * w + x) * 4, (y * w + x) * 4 + 4);
-    ctx.putImageData(img, 0, 0);
+    if (!map.path.empty) ctx.putImageData(img, 0, 0);
     const tex = new CanvasTexture(c);
+    this.pathPaint = { ctx, tex, x0, y0, k };
     tex.minFilter = LinearFilter;
     tex.generateMipmaps = false;
     const g = new PlaneGeometry(b.w, b.h);
@@ -283,6 +291,28 @@ export class MapView {
     }
     const halo = this.robot.getObjectByName("halo") as Mesh | undefined;
     (halo?.material as MeshBasicMaterial | undefined)?.color.copy(accent);
+  }
+
+  /**
+   * Extend the path to the robot's live position (in cells), until the next map image draws it.
+   * A jump (relocation, carried robot) starts a new stroke; undefined ends the stroke.
+   */
+  extendPath(p: { x: number; y: number } | undefined) {
+    const a = this.trail, paint = this.pathPaint;
+    this.trail = p;
+    if (!p || !a || !paint) return;
+    const d = Math.hypot(p.x - a.x, p.y - a.y);
+    if (!d || d > MAX_STEP) return;
+    const { ctx, tex, x0, y0, k } = paint;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = k;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x * k - x0, a.y * k - y0);
+    ctx.lineTo(p.x * k - x0, p.y * k - y0);
+    ctx.stroke();
+    tex.needsUpdate = true;
+    this.draw();
   }
 
   setPath(visible: boolean) {

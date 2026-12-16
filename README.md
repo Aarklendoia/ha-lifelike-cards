@@ -5,6 +5,11 @@ First card: **Roborock** (designed around a Qrevo Curv 2 Flow).
 
 ## Roborock card
 
+<p align="center">
+  <img src="docs/screenshot-light.png" alt="Roborock card, light theme, 2D map" width="420">
+  <img src="docs/screenshot-dark.png" alt="Roborock card, dark theme, 3D map while cleaning" width="420">
+</p>
+
 - **2D and 3D map**, rebuilt from the integration's image: rooms, walls, furniture, rugs, dock, path.
 - **Rooms** in the order you pick them, **zones** you draw (up to five), **go to a point**, one to three passes.
 - **Several floors**: look at one floor without switching the robot's.
@@ -59,4 +64,5 @@ npm run typecheck && npm test && npm run build
 ```
 
 `dev/index.html` is a test bench that runs without Home Assistant (`python3 -m http.server`, then `/dev/`).
-It reads real maps from `dev/local/`, a folder ignored by git.
+It reads real maps from `dev/local/`, a folder ignored by git, or else the made-up home of `dev/demo/` (add `?demo` to force it;
+`node dev/demo/generate.mjs` redraws it). The screenshots above come from that made-up home.

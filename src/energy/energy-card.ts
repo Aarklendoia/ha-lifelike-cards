@@ -18,6 +18,8 @@ export interface EnergyCardConfig {
   images?: { solar?: string; grid?: string; home?: string; battery?: string; car?: string };
   /** The grid's fossil share (%) and carbon intensity. Read from Electricity Maps when left out. */
   carbon?: { fossil?: string; intensity?: string };
+  /** horizontal, vertical, or auto (default): vertical when the card is narrower than 600 px. */
+  layout?: "auto" | "horizontal" | "vertical";
 }
 
 interface Source { type: string; name?: string; number_energy_price?: number | null; number_energy_price_export?: number | null; stat_energy_to?: string; stat_compensation?: string | null; stat_rate?: string; power_config?: { stat_rate?: string; stat_rate_inverted?: string }; stat_energy_from?: string; stat_cost?: string | null; stat_soc?: string; capacity?: number; entity_energy_price?: string | null; config_entry_solar_forecast?: string[] }
@@ -33,6 +35,26 @@ const SOLAR = "#e8a33d", GRID = "#4a8fd4", BATTERY = "#2e9e6b", CAR = "#3b82c4",
 const LOW_CARBON = "#0f9d58", FOSSIL = "#a1887f";
 // Energy sold to the grid and energy put into the battery.
 const EXPORT = "#9b6bd6", CHARGE = "#d0608e";
+
+type Point = [number, number];
+type Path = [d: string, length: number];
+/** Where the nodes sit and the lines between the sources, for each layout. */
+interface Layout { x: number; width: number; solar: Point; grid: Point; battery: Point; home: Point; water: Point; gas: Point; solarHome: Path; solarBattery: Path; solarGrid: Path; gridHome: Path; gridBattery: Path; batteryHome: Path }
+/** A consumer drawn in the scene, and where it goes. */
+interface Row { n: Node; name: string; w?: number; car?: boolean }
+interface Placed { r: Row; x: number; y: number; left: boolean; d: string; length: number }
+/** Wide: the sources left of the house, the consumers in a column on its right. */
+const WIDE: Layout = {
+  x: 0, width: 720, solar: [210, 70], grid: [86, 230], battery: [210, 390], home: [360, 230], water: [360, 68], gas: [360, 392],
+  solarHome: ["M226 113 Q226 214 306 214", 146], solarBattery: ["M210 116 L210 344", 228], solarGrid: ["M194 113 Q194 214 129 214", 135],
+  gridHome: ["M132 230 L304 230", 172], gridBattery: ["M129 246 Q194 246 194 347", 135], batteryHome: ["M226 347 Q226 246 306 246", 146],
+};
+/** Narrow: turned a quarter, the grid on top and the consumers in two columns under the house. */
+const TALL: Layout = {
+  x: -6, width: 452, solar: [360, 190], grid: [220, 70], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
+  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M344 147 Q344 86 263 86", 120],
+  gridHome: ["M220 116 L220 274", 158], gridBattery: ["M177 86 Q96 86 96 147", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
+};
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {
   water: { sources: ["#2f86c9", "#3fb0a8", "#7a9fd8", "#2b6f9e"], use: "#5aa9e6", icon: mdiWater },
@@ -47,6 +69,9 @@ export class EnergyCard extends LitElement {
   @state() private config?: EnergyCardConfig;
   @state() private prefs?: Prefs | null;
   @state() private selected?: Node;
+  /** The card's width, to choose the layout. */
+  @state() private width = 0;
+  private resize?: ResizeObserver;
   @state() private whHours: Record<string, number> = {};
   /** Today's totals in kWh: produced, bought and its cost, sold and its earnings, stored and taken back from the battery. */
   @state() private today: { solar?: number; grid?: number; cost?: number; exported?: number; earned?: number; charged?: number; discharged?: number; fossil?: number } = {};
@@ -95,6 +120,8 @@ export class EnergyCard extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this.resize = new ResizeObserver(([e]) => { if (Math.abs(e.contentRect.width - this.width) > 1) this.width = e.contentRect.width; });
+    this.resize.observe(this);
     // Today's totals and the night's history every 5 minutes, the solar forecast every half hour.
     this.timers = [
       window.setInterval(() => { void this.loadToday(); void this.loadNight(); }, 5 * MINUTE),
@@ -105,6 +132,7 @@ export class EnergyCard extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.resize?.disconnect();
     this.timers.forEach((t) => clearInterval(t));
     this.timers = [];
   }
@@ -464,6 +492,12 @@ export class EnergyCard extends LitElement {
     return svg`<path d=${icon} transform=${`translate(${cx - size / 2} ${iconY}) scale(${size / 24})`} class="icon"></path>`;
   }
 
+  /** Vertical when asked, or when the card is too narrow for the wide drawing. */
+  private get vertical() {
+    const l = this.config!.layout;
+    return l === "vertical" || (l !== "horizontal" && this.width > 0 && this.width < 600);
+  }
+
   private renderScene() {
     const solar = this.sum("solar"), grid = this.sum("grid"), battery = this.sum("battery");
     const parts = [solar, grid, battery].filter((x): x is number => x !== undefined);
@@ -473,51 +507,74 @@ export class EnergyCard extends LitElement {
     const car = this.car();
     const carPower = this.watts(car?.power);
     const { shown, other } = topConsumers(this.devices(), this.config!.consumers ?? 4, home, carPower);
-    const rows: { n: Node; name: string; w?: number; car?: boolean }[] = [
+    const rows: Row[] = [
       ...shown.map((d) => ({ n: `dev:${d.id}` as Node, name: d.name, w: d.power })),
       ...(other !== undefined ? [{ n: "home" as Node, name: this.t("others"), w: other }] : []),
       ...(car?.battery ? [{ n: "car" as Node, name: car.name ?? this.carName(car.battery), w: carPower, car: true }] : []),
     ];
     const hasSolar = this.sources("solar").length > 0, hasGrid = this.sources("grid").length > 0, hasBattery = this.sources("battery").length > 0;
-    const top = 44, bottom = 416, step = rows.length > 1 ? (bottom - top) / (rows.length - 1) : 0;
-    const rowY = (i: number) => (rows.length > 1 ? top + i * step : 230);
+    const v = this.vertical, L = v ? TALL : WIDE;
+    const placed = v ? this.tallRows(rows) : this.wideRows(rows);
+    const height = v ? Math.max(400, ...placed.map((p) => p.y + (p.r.car ? 48 : 36))) : 470;
     // A flow drawn only between nodes that exist; the grid and battery flows run either way on the same path.
-    const link = (on: boolean, d: string, length: number, w: number, color: string, reverse = false) => (on ? this.flow(d, length, w, color, reverse) : nothing);
+    const link = (on: boolean, [d, length]: Path, w: number, color: string, reverse = false) => (on ? this.flow(d, length, w, color, reverse) : nothing);
     const gb = f.gridToBattery || f.batteryToGrid;
-    return html`<svg viewBox="0 0 720 470" role="group" aria-label=${this.t("title")}>
-      ${link(hasSolar, "M226 113 Q226 214 306 214", 146, f.solarToHome, SOLAR)}
-      ${link(hasSolar && hasBattery, "M210 116 L210 344", 228, f.solarToBattery, SOLAR)}
-      ${link(hasSolar && hasGrid, "M194 113 Q194 214 129 214", 135, f.solarToGrid, SOLAR)}
-      ${link(hasGrid, "M132 230 L304 230", 172, f.gridToHome, GRID)}
-      ${link(hasGrid && hasBattery, "M129 246 Q194 246 194 347", 135, gb, f.batteryToGrid ? BATTERY : GRID, !!f.batteryToGrid)}
-      ${link(hasBattery, "M226 347 Q226 246 306 246", 146, f.batteryToHome, BATTERY)}
-      ${rows.map((r, i) => {
-        const y = rowY(i), sy = 230 + (i - (rows.length - 1) / 2) * 12;
-        // Each line leaves from the house's edge at its own height, not from a straight column.
-        const x = Math.round((360 + Math.sqrt(56 ** 2 - (sy - 230) ** 2) - 1) * 10) / 10;
-        return this.flow(`M${x} ${sy} C475 ${sy} 475 ${y} 522 ${y}`, 130 + (415 - x) + Math.abs(y - sy) * 0.5, r.w, r.car ? CAR : USE);
-      })}
-      ${hasSolar ? this.renderSolar(solar) : nothing}
-      ${hasGrid ? this.renderGrid(grid) : nothing}
-      ${this.renderFluid("water", 68)}
-      ${this.renderFluid("gas", 392)}
-      ${this.renderHome(home, f)}
-      ${hasBattery ? this.renderBattery(battery) : nothing}
-      ${rows.map((r, i) => {
-        const y = rowY(i);
-        const name = r.name.length > 16 ? `${r.name.slice(0, 15)}…` : r.name;
-        if (r.car) return this.renderCar(y, name, r.w);
-        return this.node(r.n, r.name, 546, y, 24, svg`
-          <circle cx="546" cy=${y} r="24" class="disc" stroke=${USE}></circle>
-          ${r.n === "home" ? svg`<path d=${mdiDotsHorizontal} transform=${`translate(534 ${y - 12})`} class="icon"></path>` : this.deviceGlyph(r.n.slice(4), r.name, "power", 546, y)}
-          <text x="578" y=${y - 4} class="lbl">${name}</text>
-          <text x="578" y=${y + 15} class="val">${this.power(r.w)}</text>`);
-      })}
+    return html`<svg viewBox=${`${L.x} 0 ${L.width} ${height}`} class=${v ? "tall" : "wide"} role="group" aria-label=${this.t("title")}>
+      ${link(hasSolar, L.solarHome, f.solarToHome, SOLAR)}
+      ${link(hasSolar && hasBattery, L.solarBattery, f.solarToBattery, SOLAR)}
+      ${link(hasSolar && hasGrid, L.solarGrid, f.solarToGrid, SOLAR)}
+      ${link(hasGrid, L.gridHome, f.gridToHome, GRID)}
+      ${link(hasGrid && hasBattery, L.gridBattery, gb, f.batteryToGrid ? BATTERY : GRID, !!f.batteryToGrid)}
+      ${link(hasBattery, L.batteryHome, f.batteryToHome, BATTERY)}
+      ${placed.map((p) => this.flow(p.d, p.length, p.r.w, p.r.car ? CAR : USE))}
+      ${hasSolar ? this.renderSolar(solar, L.solar) : nothing}
+      ${hasGrid ? this.renderGrid(grid, L.grid) : nothing}
+      ${this.renderFluid("water", L.water, L.home)}
+      ${this.renderFluid("gas", L.gas, L.home)}
+      ${this.renderHome(home, f, L.home)}
+      ${hasBattery ? this.renderBattery(battery, L.battery, v) : nothing}
+      ${placed.map((p) => this.renderConsumer(p.r, p.x, p.y, p.left, v ? 12 : 16))}
     </svg>`;
   }
 
-  /** Water above the house and gas below it, like the Energy dashboard: one node ringed with each source's share, its flow running into the house. */
-  private renderFluid(k: Fluid, cy: number) {
+  /** Wide: the consumers in a column right of the house, each line leaving from the house's edge at its own height. */
+  private wideRows(rows: Row[]): Placed[] {
+    const top = 44, bottom = 416, step = rows.length > 1 ? (bottom - top) / (rows.length - 1) : 0;
+    return rows.map((r, i) => {
+      const y = rows.length > 1 ? top + i * step : 230, sy = 230 + (i - (rows.length - 1) / 2) * 12;
+      const x = Math.round((360 + Math.sqrt(56 ** 2 - (sy - 230) ** 2) - 1) * 10) / 10;
+      return { r, x: 546, y, left: false, d: `M${x} ${sy} C475 ${sy} 475 ${y} 522 ${y}`, length: 130 + (415 - x) + Math.abs(y - sy) * 0.5 };
+    });
+  }
+
+  /**
+   * Tall: the consumers in two columns under the house. Each line drops from the house's bottom down a lane
+   * between the columns, then turns to its node; the top rows take the outer lanes so no line crosses another.
+   */
+  private tallRows(rows: Row[]): Placed[] {
+    const perSide = Math.ceil(rows.length / 2), gap = Math.min(8, 22 / Math.max(1, perSide - 1));
+    return rows.map((r, i) => {
+      const left = i % 2 === 0, k = Math.floor(i / 2), y = 440 + k * 66;
+      const sx = left ? 196 + k * gap : 244 - k * gap, sy = Math.round((330 + Math.sqrt(56 ** 2 - (sx - 220) ** 2) - 1) * 10) / 10;
+      const turn = left ? sx - 22 : sx + 22, edge = left ? 170 : 270;
+      return { r, x: left ? 146 : 294, y, left, d: `M${sx} ${sy} L${sx} ${y - 22} Q${sx} ${y} ${turn} ${y} L${edge} ${y}`, length: y - sy + Math.abs(sx - edge) };
+    });
+  }
+
+  /** A consumer: its node, with its name and power beside it, on its outer side. */
+  private renderConsumer(r: Row, cx: number, y: number, left: boolean, max: number) {
+    const name = r.name.length > max ? `${r.name.slice(0, max - 1)}…` : r.name;
+    if (r.car) return this.renderCar(cx, y, name, r.w, left);
+    const tx = left ? cx - 32 : cx + 32, anchor = left ? "end" : "start";
+    return this.node(r.n, r.name, cx, y, 24, svg`
+      <circle cx=${cx} cy=${y} r="24" class="disc" stroke=${USE}></circle>
+      ${r.n === "home" ? svg`<path d=${mdiDotsHorizontal} transform=${`translate(${cx - 12} ${y - 12})`} class="icon"></path>` : this.deviceGlyph(r.n.slice(4), r.name, "power", cx, y)}
+      <text x=${tx} y=${y - 4} class="lbl" text-anchor=${anchor}>${name}</text>
+      <text x=${tx} y=${y + 15} class="val" text-anchor=${anchor}>${this.power(r.w)}</text>`);
+  }
+
+  /** Water and gas beside the house, like the Energy dashboard: one node ringed with each source's share, its flow running into the house. */
+  private renderFluid(k: Fluid, [cx, cy]: Point, [hx, hy]: Point) {
     const srcs = this.sources(k);
     if (!srcs.length) return nothing;
     const pal = FLUID[k];
@@ -531,66 +588,68 @@ export class EnergyCard extends LitElement {
     const rate = live ? items.reduce((a, x) => a + (x.rate ?? 0), 0) : undefined;
     const today = items.some((x) => x.today !== undefined) ? items.reduce((a, x) => a + (x.today ?? 0), 0) : undefined;
     const vol = today !== undefined ? this.volume(k, srcs[0].stat_energy_from ?? "", today) : undefined;
-    // The flow runs between the node and the house, on the side of the house it sits.
-    const up = cy < 230, r = 46, a = up ? cy + r : cy - r, b = up ? 174 : 286;
+    // The flow runs straight from the node's edge to the house's.
+    const r = 46, dist = Math.hypot(hx - cx, hy - cy), ux = (hx - cx) / dist, uy = (hy - cy) / dist;
+    const [ax, ay, bx, by] = [cx + ux * r, cy + uy * r, hx - ux * 56, hy - uy * 56].map((n) => Math.round(n));
     const main = items.length > 1 ? pal.use : items[0].color;
-    return svg`${this.flow(`M360 ${a} L360 ${b}`, Math.abs(b - a), rate, main, false, Math.max(0.5, rate ?? 0), 0.01)}
-      ${this.node(`fhome:${k}`, this.t(k), 360, cy, r, svg`
-        <circle cx="360" cy=${cy} r=${r} class="disc" stroke=${items.length > 1 ? "none" : main}></circle>
-        ${items.length > 1 && sum > 0 ? this.ring(360, cy, r, items.map((x, i) => [shares[i] / sum, x.color]), false) : nothing}
-        <path d=${pal.icon} transform=${`translate(348 ${cy - 36})`} class="icon"></path>
-        <text x="360" y=${cy + 9} class="val" text-anchor="middle">${rate !== undefined ? this.rateLabel(k, rate) : vol ?? "—"}</text>
-        <text x="360" y=${cy + 26} class="lbl small" text-anchor="middle">${rate !== undefined ? vol ?? "" : this.t("today_short")}</text>`)}`;
+    return svg`${this.flow(`M${ax} ${ay} L${bx} ${by}`, Math.hypot(bx - ax, by - ay), rate, main, false, Math.max(0.5, rate ?? 0), 0.01)}
+      ${this.node(`fhome:${k}`, this.t(k), cx, cy, r, svg`
+        <circle cx=${cx} cy=${cy} r=${r} class="disc" stroke=${items.length > 1 ? "none" : main}></circle>
+        ${items.length > 1 && sum > 0 ? this.ring(cx, cy, r, items.map((x, i) => [shares[i] / sum, x.color]), false) : nothing}
+        <path d=${pal.icon} transform=${`translate(${cx - 12} ${cy - 36})`} class="icon"></path>
+        <text x=${cx} y=${cy + 9} class="val" text-anchor="middle">${rate !== undefined ? this.rateLabel(k, rate) : vol ?? "—"}</text>
+        <text x=${cx} y=${cy + 26} class="lbl small" text-anchor="middle">${rate !== undefined ? vol ?? "" : this.t("today_short")}</text>`)}`;
   }
 
-  private renderSolar(w?: number) {
-    return this.node("solar", this.t("solar"), 210, 70, 46, svg`
-      <circle cx="210" cy="70" r="46" class="disc" stroke=${SOLAR}></circle>
-      <text x="210" y="48" class="lbl small" text-anchor="middle">${this.today.solar !== undefined ? `${this.kwh(this.today.solar, 1)} kWh` : ""}</text>
-      ${this.face("solar", 210, 70, 46, mdiSolarPowerVariant, 53, 20)}
-      <text x="210" y="96" class="val" text-anchor="middle">${this.power(w)}</text>`);
+  private renderSolar(w: number | undefined, [cx, cy]: Point) {
+    return this.node("solar", this.t("solar"), cx, cy, 46, svg`
+      <circle cx=${cx} cy=${cy} r="46" class="disc" stroke=${SOLAR}></circle>
+      <text x=${cx} y=${cy - 22} class="lbl small" text-anchor="middle">${this.today.solar !== undefined ? `${this.kwh(this.today.solar, 1)} kWh` : ""}</text>
+      ${this.face("solar", cx, cy, 46, mdiSolarPowerVariant, cy - 17, 20)}
+      <text x=${cx} y=${cy + 26} class="val" text-anchor="middle">${this.power(w)}</text>`);
   }
 
-  private renderGrid(w?: number) {
+  private renderGrid(w: number | undefined, [cx, cy]: Point) {
     const exporting = w !== undefined && w < -5;
     // Ringed with the grid's low-carbon and fossil shares when they are known.
     const fossil = num(this.hass!.states[this.carbon().fossil ?? ""]);
-    return this.node("grid", this.t("grid"), 86, 230, 46, svg`
-      <circle cx="86" cy="230" r="46" class="disc" stroke=${GRID}></circle>
-      ${fossil !== undefined ? svg`<g class="carbon">${this.ring(86, 230, 40, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
-      ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 192, 16)}
-      <text x="86" y="222" class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
-      <text x="86" y="237" class="lbl small" text-anchor="middle" style="fill:${EXPORT}">${this.today.exported !== undefined ? `← ${this.kwh(this.today.exported, 1)} kWh` : ""}</text>
-      <text x="86" y="257" class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>`);
+    return this.node("grid", this.t("grid"), cx, cy, 46, svg`
+      <circle cx=${cx} cy=${cy} r="46" class="disc" stroke=${GRID}></circle>
+      ${fossil !== undefined ? svg`<g class="carbon">${this.ring(cx, cy, 40, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
+      ${this.face("grid", cx, cy, 46, mdiTransmissionTower, cy - 38, 16)}
+      <text x=${cx} y=${cy - 8} class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
+      <text x=${cx} y=${cy + 7} class="lbl small" text-anchor="middle" style="fill:${EXPORT}">${this.today.exported !== undefined ? `← ${this.kwh(this.today.exported, 1)} kWh` : ""}</text>
+      <text x=${cx} y=${cy + 27} class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>`);
   }
 
   /** The house, ringed with where its power comes from right now. */
-  private renderHome(w: number | undefined, f: Split) {
+  private renderHome(w: number | undefined, f: Split, [cx, cy]: Point) {
     const from: [number, string][] = [[f.solarToHome, SOLAR], [f.gridToHome, GRID], [f.batteryToHome, BATTERY]];
     const total = from.reduce((s, [v]) => s + v, 0);
-    return this.node("home", this.t("home"), 360, 230, 56, svg`
-      <circle cx="360" cy="230" r="56" class="disc"></circle>
-      ${total > 0 ? this.ring(360, 230, 56, from.map(([v, c]) => [v / total, c]), false) : nothing}
-      <text x="360" y="203" class="lbl small" text-anchor="middle">${this.consumedToday() !== undefined ? `${this.kwh(this.consumedToday(), 1)} kWh` : ""}</text>
-      ${this.face("home", 360, 230, 56, mdiHomeOutline, 210)}
-      <text x="360" y="260" class="val big" text-anchor="middle">${this.power(w)}</text>`);
+    return this.node("home", this.t("home"), cx, cy, 56, svg`
+      <circle cx=${cx} cy=${cy} r="56" class="disc"></circle>
+      ${total > 0 ? this.ring(cx, cy, 56, from.map(([v, c]) => [v / total, c]), false) : nothing}
+      <text x=${cx} y=${cy - 27} class="lbl small" text-anchor="middle">${this.consumedToday() !== undefined ? `${this.kwh(this.consumedToday(), 1)} kWh` : ""}</text>
+      ${this.face("home", cx, cy, 56, mdiHomeOutline, cy - 20)}
+      <text x=${cx} y=${cy + 30} class="val big" text-anchor="middle">${this.power(w)}</text>`);
   }
 
-  /** The battery, ringed with its charge. */
-  private renderBattery(w?: number) {
+  /** The battery, ringed with its charge; its state and what is left beside it, or under it when tall. */
+  private renderBattery(w: number | undefined, [cx, cy]: Point, under: boolean) {
     const b = this.sources("battery")[0];
     const soc = num(this.hass!.states[b?.stat_soc ?? ""]);
     const state = w === undefined || Math.abs(w) < 5 ? (soc !== undefined && b?.stat_soc && this.atReserve(soc) ? this.t("reserve") : this.t("idle")) : w > 0 ? this.t("discharging") : this.t("charging");
     const cap = b?.capacity;
-    return this.node("battery", this.t("battery"), 210, 390, 46, svg`
-      <circle cx="210" cy="390" r="46" class="disc"></circle>
-      ${this.ring(210, 390, 46, [[(soc ?? 0) / 100, level(soc)]])}
-      ${this.face("battery", 210, 390, 46, mdiBatteryOutline, 352, 16)}
-      <text x="210" y="385" class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
-      <text x="210" y="403" class="lbl small" text-anchor="middle" style="fill:${CHARGE}">${this.today.charged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} kWh` : ""}</text>
-      <text x="210" y="418" class="lbl small" text-anchor="middle" style="fill:${BATTERY}">${this.today.discharged !== undefined ? `↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>
-      <text x="150" y="420" class="lbl" text-anchor="end">${state}${w !== undefined && Math.abs(w) >= 5 ? ` · ${this.power(Math.abs(w))}` : ""}</text>
-      <text x="150" y="438" class="lbl small" text-anchor="end">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
+    const [lx, ly, anchor] = under ? [cx, cy + 66, "middle"] : [cx - 60, cy + 30, "end"];
+    return this.node("battery", this.t("battery"), cx, cy, 46, svg`
+      <circle cx=${cx} cy=${cy} r="46" class="disc"></circle>
+      ${this.ring(cx, cy, 46, [[(soc ?? 0) / 100, level(soc)]])}
+      ${this.face("battery", cx, cy, 46, mdiBatteryOutline, cy - 38, 16)}
+      <text x=${cx} y=${cy - 5} class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
+      <text x=${cx} y=${cy + 13} class="lbl small" text-anchor="middle" style="fill:${CHARGE}">${this.today.charged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} kWh` : ""}</text>
+      <text x=${cx} y=${cy + 28} class="lbl small" text-anchor="middle" style="fill:${BATTERY}">${this.today.discharged !== undefined ? `↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>
+      <text x=${lx} y=${ly} class="lbl" text-anchor=${anchor}>${state}${w !== undefined && Math.abs(w) >= 5 ? ` · ${this.power(Math.abs(w))}` : ""}</text>
+      <text x=${lx} y=${ly + 18} class="lbl small" text-anchor=${anchor}>${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
   }
 
   private atReserve(soc: number) {
@@ -605,20 +664,21 @@ export class EnergyCard extends LitElement {
     return dev?.name_by_user || dev?.name || this.t("car");
   }
 
-  private renderCar(y: number, name: string, w?: number) {
+  private renderCar(cx: number, y: number, name: string, w: number | undefined, left: boolean) {
     const car = this.car()!;
     const soc = num(this.hass!.states[car.battery ?? ""]);
     const range = num(this.hass!.states[car.range ?? ""]);
     const plug = this.hass!.states[car.plugged ?? ""];
     const charging = w !== undefined && w > 100;
     const sub = [range !== undefined ? this.t("range", { km: Math.round(range) }) : "", charging ? this.power(w) : plug ? this.t(plug.state === "on" ? "plugged" : "unplugged") : ""].filter(Boolean).join(" · ");
-    return this.node("car", name, 546, y, 24, svg`
-      <circle cx="546" cy=${y} r="24" class="disc"></circle>
-      ${this.ring(546, y, 24, [[(soc ?? 0) / 100, CAR]])}
-      ${this.face("car", 546, y, 24, mdiCarElectricOutline, y - 12)}
-      <text x="578" y=${y - 4} class="lbl">${name}</text>
-      <text x="578" y=${y + 14} class="val">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
-      <text x="578" y=${y + 31} class="lbl small">${sub}</text>`);
+    const tx = left ? cx - 32 : cx + 32, anchor = left ? "end" : "start";
+    return this.node("car", name, cx, y, 24, svg`
+      <circle cx=${cx} cy=${y} r="24" class="disc"></circle>
+      ${this.ring(cx, y, 24, [[(soc ?? 0) / 100, CAR]])}
+      ${this.face("car", cx, y, 24, mdiCarElectricOutline, y - 12)}
+      <text x=${tx} y=${y - 4} class="lbl" text-anchor=${anchor}>${name}</text>
+      <text x=${tx} y=${y + 14} class="val" text-anchor=${anchor}>${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
+      <text x=${tx} y=${y + 31} class="lbl small" text-anchor=${anchor}>${sub}</text>`);
   }
 
   // --- Side panel: tonight, shedding, today --------------------------------------

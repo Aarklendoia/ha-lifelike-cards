@@ -41,6 +41,12 @@ const WEAR: [Key, string, number][] = [
 /** Below these thresholds (in hours), the card asks for maintenance. */
 const WEAR_LOW: Record<string, number> = { main_brush: 10, side_brush: 10, filter: 10, sensors: 1, strainer: 1 };
 const PAUSED = new Set(["paused"]);
+// The last 2D/3D choice, per robot, on this device: it applies to every floor and every card of the robot.
+const VIEW_KEY = "lifelike-roborock-card:view:";
+const VIEW_EVENT = "lifelike-roborock-card-view";
+function storedView(entity: string) {
+  try { return localStorage.getItem(VIEW_KEY + entity) ?? undefined; } catch { return undefined; }
+}
 const WASHING = /washing|wash_the_mop/;
 
 @customElement("lifelike-roborock-card")
@@ -104,7 +110,7 @@ export class RoborockCard extends LitElement {
   setConfig(config: RoborockCardConfig) {
     if (!config?.entity?.startsWith("vacuum.")) throw new Error("Set the robot: entity: vacuum.…");
     this.config = config;
-    this.view3d = config.default_view === "3d";
+    this.view3d = (storedView(config.entity) ?? config.default_view) === "3d";
     this.watched = [];
   }
 
@@ -115,12 +121,14 @@ export class RoborockCard extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     document.addEventListener("keydown", this.onKey);
+    window.addEventListener(VIEW_EVENT, this.onView);
     if (this.hasUpdated) this.requestUpdate();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener("keydown", this.onKey);
+    window.removeEventListener(VIEW_EVENT, this.onView);
     this.ro?.disconnect();
     this.ro = undefined;
     this.view?.dispose();
@@ -134,6 +142,11 @@ export class RoborockCard extends LitElement {
   }
 
   private onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape" && this.big) this.expand(false); };
+  /** Another card of the same robot switched between 2D and 3D. */
+  private onView = (ev: Event) => {
+    const { entity, view } = (ev as CustomEvent).detail;
+    if (entity === this.config?.entity && (view === "3d") !== this.view3d) this.set3d(view === "3d", false);
+  };
 
   protected shouldUpdate(changed: PropertyValues) {
     if (!changed.has("hass") || changed.size > 1) return true;
@@ -371,7 +384,14 @@ export class RoborockCard extends LitElement {
 
   private syncZones() { this.view?.setZones(this.zones, this.goal); }
 
-  private set3d(on: boolean) { this.view3d = on; this.view?.set3d(on); }
+  private set3d(on: boolean, share = true) {
+    this.view3d = on;
+    this.view?.set3d(on);
+    if (!share) return;
+    const view = on ? "3d" : "2d";
+    try { localStorage.setItem(VIEW_KEY + this.config!.entity, view); } catch { /* Private browsing: kept until the page reloads. */ }
+    window.dispatchEvent(new CustomEvent(VIEW_EVENT, { detail: { entity: this.config!.entity, view } }));
+  }
 
   /** Full screen through the browser's top layer: no dashboard container can clip the map. */
   private expand(on: boolean) {

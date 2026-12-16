@@ -46,7 +46,7 @@ grid_options:
 | `entity` | required | The robot |
 | `name` | entity name | Displayed name |
 | `image` | none | Cut-out picture of the device |
-| `default_view` | `2d` | `2d` or `3d` |
+| `default_view` | `2d` | `2d` or `3d`, until the view is switched on the card: the last choice is then kept on each device, for every floor |
 | `map_height` | fits the screen | Map height, in pixels |
 | `position_interval` | `5` | Seconds between two position requests while cleaning; `0` to never ask |
 | `clean_script` | none | Script called to clean another floor. Unlike the card, it carries on once the page is closed |

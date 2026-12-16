@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.15.0...v0.16.0) (2026-12-16)
+
+
+### Features
+
+* a slightly bigger grid circle ([#68](https://github.com/Aarklendoia/ha-lifelike-cards/issues/68)) ([580fdde](https://github.com/Aarklendoia/ha-lifelike-cards/commit/580fddea1019eb8d86309c597b057c4a8aab20d6)), refs [#67](https://github.com/Aarklendoia/ha-lifelike-cards/issues/67)
+
 ## [0.15.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.14.0...v0.15.0) (2026-12-16)
 
 

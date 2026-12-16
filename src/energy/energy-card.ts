@@ -940,8 +940,12 @@ export class EnergyCard extends LitElement {
     .tempo { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--mc-line); font-size: 13px; }
     .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #9aa0a6; box-sizing: border-box; }
     .body { display: grid; gap: 16px; }
-    @container (min-width: 860px) { .body { grid-template-columns: minmax(0, 820px) 340px; justify-content: center; } }
-    .scene { background: var(--mc-soft); border-radius: 12px; display: flex; align-items: center; }
+    /* Side by side, the drawing alone sets the height: the panel scrolls rather than resize the card on each tap. */
+    @container (min-width: 860px) {
+      .body { grid-template-columns: minmax(0, 820px) 340px; justify-content: center; }
+      .side { height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
+    }
+    .scene { background: var(--mc-soft); border-radius: 12px; }
     .scene svg { display: block; width: 100%; height: auto; }
     .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .box { border: 1px solid var(--mc-line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }

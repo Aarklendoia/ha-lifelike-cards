@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.9.0...v0.10.0) (2026-12-16)
+
+
+### Features
+
+* show today's energy totals ([#46](https://github.com/Aarklendoia/ha-lifelike-cards/issues/46)) ([000a748](https://github.com/Aarklendoia/ha-lifelike-cards/commit/000a748713fe6bb24b69378d8347a145f7d91c87)), refs [#45](https://github.com/Aarklendoia/ha-lifelike-cards/issues/45)
+
 ## [0.9.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.8.0...v0.9.0) (2026-12-16)
 
 

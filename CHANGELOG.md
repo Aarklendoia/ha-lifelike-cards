@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.6.0...v0.6.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* curve the flows inward and pace dots by each flow's share ([#29](https://github.com/Aarklendoia/ha-lifelike-cards/issues/29)) ([db97281](https://github.com/Aarklendoia/ha-lifelike-cards/commit/db972816bb5cbaf04c61873a7d38d3d4b7371038))
+
 ## [0.6.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.5.1...v0.6.0) (2026-12-16)
 
 

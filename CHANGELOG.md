@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### Features
+
+* add the energy card ([#20](https://github.com/Aarklendoia/ha-lifelike-cards/issues/20)) ([9657ad4](https://github.com/Aarklendoia/ha-lifelike-cards/commit/9657ad4224d9270abab4720bb1146393ef313ad2)), refs [#19](https://github.com/Aarklendoia/ha-lifelike-cards/issues/19)
+
 ## [0.4.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.3.0...v0.4.0) (2026-12-16)
 
 

@@ -99,7 +99,7 @@ which recorded them from the Roborock app.
 - **An icon for each kind of device**: the one set on its entity in Home Assistant, otherwise one guessed from its name (heat pump, oven, freezer, TV, shower… in English, French or German).
 - **Where the house's power comes from**: the ring around the house shows each source's share.
 - **Nothing to list**: the card reads the grid, solar, battery and devices from the **Energy dashboard**'s settings.
-- **Water and gas**, when the Energy dashboard has them: each source (mains water, a rainwater tank…) with its flow, today's volume and cost, the house ringed with each source's share, and the biggest water or gas consumers.
+- **Water and gas**, when the Energy dashboard has them: water above the house and gas below it, as in Home Assistant's own card, each ringed with its sources' shares (mains water, a rainwater tank…) and its flow running into the house. Tap one for each source's flow, today's volume and cost, and the consumers you set up in the Energy dashboard, if any: the card never guesses where the water goes.
 - **The battery's charge** as a ring, and each pack's charge, health, cycles and temperature in its panel.
 - **Tap a device** for its details in the side panel: battery packs (charge, health, cycles, temperature), the device's settings (numbers, switches, selects), the solar forecast by hour, today's grid energy and cost, a water or gas source's volume and price, every consumer of the house.
 - With [**Tempo Planner**](https://github.com/Aarklendoia/ha-tempo-planner): today's and tomorrow's Tempo colours, **tonight's plan** (battery, car, dishwasher) with its live progress against the plan, and **load shedding**.

@@ -54,7 +54,7 @@ add("number.car_target", 80, { friendly_name: "Hatchback Charge target", min: 55
 add("sensor.price", red ? 0.7295 : 0.1921, { unit_of_measurement: "EUR/kWh", friendly_name: "Price" });
 add("sensor.grid_import_cost", 1.61, { unit_of_measurement: "EUR" });
 // Water: mains with a price, and a rainwater tank; gas on demand.
-const water = !q.has("nowater"), gas = q.has("gas");
+const water = !q.has("nowater"), gas = q.has("gas"), waterDevices = q.has("waterdevices");
 const LPM = { unit_of_measurement: "L/min", device_class: "volume_flow_rate" };
 add("sensor.mains_flow", night ? 0 : 7.8, { ...LPM, friendly_name: "Mains water flow" });
 add("sensor.rain_flow", night ? 0 : 2.4, { ...LPM, friendly_name: "Rainwater flow" });
@@ -90,7 +90,7 @@ const prefs = {
     ] : []),
     ...(gas ? [{ type: "gas", name: "Gas", stat_energy_from: "sensor.gas_meter", stat_rate: "sensor.gas_flow", number_energy_price: 1.12 }] : []),
   ],
-  device_consumption_water: water ? [
+  device_consumption_water: water && waterDevices ? [
     { name: "Shower", stat_consumption: "sensor.shower_water", stat_rate: "sensor.shower_flow" },
     { name: "Garden tap", stat_consumption: "sensor.garden_water", stat_rate: "sensor.garden_flow" },
     { name: "Toilets", stat_consumption: "sensor.toilets_water", stat_rate: "sensor.toilets_flow" },

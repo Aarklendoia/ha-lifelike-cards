@@ -477,7 +477,7 @@ export class EnergyCard extends LitElement {
     return html`<section class="box">
       <div class="hd"><h3>${this.t("tonight")}</h3><span class="muted small">${this.time(w.start)} → ${this.time(w.end)}${peak !== undefined ? html` · ${this.t("night_peak", { kw: this.kwh(peak, 1) })}` : nothing}</span></div>
       <div class="plan">
-        <span></span><div class="ticks">${hours.map((h, i) => html`<span style="left:${i * 25}%">${new Date(h).getHours().toString().padStart(2, "0")}</span>`)}</div>
+        <span></span><div class="ticks">${hours.map((h, i) => html`<span style="left:${i * 25}%">${new Date(h).toLocaleTimeString(language(this.hass), { hour: "numeric" })}</span>`)}</div>
         ${rows.map((r) => html`<span class="small">${r.name}</span>
           <div class="track">
             ${live ? html`<div class="past" style="width:${pct(now)}"></div>` : nothing}
@@ -681,7 +681,7 @@ export class EnergyCard extends LitElement {
     /* Tonight */
     .plan { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; align-items: center; }
     .ticks { position: relative; height: 14px; font-size: 11px; color: var(--secondary-text-color); }
-    .ticks span { position: absolute; transform: translateX(-50%); }
+    .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
     .ticks span:first-child { transform: none; } .ticks span:last-child { transform: translateX(-100%); }
     .track { position: relative; height: 16px; background: var(--mc-soft); border-radius: 8px; overflow: hidden; }
     .past { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }

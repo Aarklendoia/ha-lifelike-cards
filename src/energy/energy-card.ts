@@ -16,6 +16,8 @@ export interface EnergyCardConfig {
   car?: { name?: string; battery?: string; range?: string; plugged?: string; power?: string };
   /** Pictures that replace the drawings, e.g. /local/lifelike-cards/battery.webp. */
   images?: { solar?: string; grid?: string; home?: string; battery?: string; car?: string };
+  /** The grid's fossil share (%) and carbon intensity. Read from Electricity Maps when left out. */
+  carbon?: { fossil?: string; intensity?: string };
 }
 
 interface Source { type: string; name?: string; number_energy_price?: number | null; stat_rate?: string; power_config?: { stat_rate?: string; stat_rate_inverted?: string }; stat_energy_from?: string; stat_cost?: string | null; stat_soc?: string; capacity?: number; entity_energy_price?: string | null; config_entry_solar_forecast?: string[] }
@@ -27,6 +29,8 @@ type Node = "solar" | "grid" | "home" | "battery" | "car" | `dev:${string}` | `s
 const COLOR = { blue: "#1e5bb8", white: "#ffffff", red: "#c62828" } as Record<string, string>;
 const MINUTE = 60000;
 const SOLAR = "#e8a33d", GRID = "#4a8fd4", BATTERY = "#2e9e6b", CAR = "#3b82c4", USE = "#e07a4f";
+/** The grid's low-carbon and fossil shares. */
+const LOW_CARBON = "#0f9d58", FOSSIL = "#a1887f";
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {
   water: { sources: ["#2f86c9", "#3fb0a8", "#7a9fd8", "#2b6f9e"], use: "#5aa9e6", icon: mdiWater },
@@ -42,7 +46,7 @@ export class EnergyCard extends LitElement {
   @state() private prefs?: Prefs | null;
   @state() private selected?: Node;
   @state() private whHours: Record<string, number> = {};
-  @state() private today: { solar?: number; grid?: number; cost?: number } = {};
+  @state() private today: { solar?: number; grid?: number; cost?: number; fossil?: number } = {};
   /** Today's water and gas, by statistic: volumes, and costs under `cost:<statistic>`. */
   @state() private fluidToday: Record<string, number> = {};
   /** The unit of each water and gas statistic. */
@@ -176,8 +180,28 @@ export class EnergyCard extends LitElement {
     const costId = grid?.stat_cost || (grid?.stat_energy_from && this.hass?.states[`${grid.stat_energy_from}_cost`] ? `${grid.stat_energy_from}_cost` : undefined);
     const [imported, cost] = await Promise.all([this.change(grid?.stat_energy_from), this.change(costId)]);
     const s = solar.filter((x): x is number => x !== undefined);
-    this.today = { solar: s.length ? s.reduce((a, b) => a + b, 0) : undefined, grid: imported, cost };
+    this.today = { solar: s.length ? s.reduce((a, b) => a + b, 0) : undefined, grid: imported, cost, fossil: await this.fossilToday(grid?.stat_energy_from) };
     await this.loadFluids();
+  }
+
+  /** The grid's fossil share and carbon intensity: the configured entities, or those of Electricity Maps. */
+  private carbon() {
+    const own = this.config!.carbon ?? {};
+    const find = (key: string) => Object.values(this.hass?.entities ?? {}).find((e) => e.platform === "co2signal" && e.translation_key === key)?.entity_id;
+    return { fossil: own.fossil ?? find("fossil_fuel_percentage"), intensity: own.intensity ?? find("carbon_intensity") };
+  }
+
+  /** Today's fossil energy taken from the grid, as Home Assistant's Energy dashboard counts it. */
+  private async fossilToday(id?: string) {
+    const co2 = this.carbon().fossil;
+    if (!id || !co2 || !this.hass?.callWS) return undefined;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    try {
+      const r = await this.hass.callWS<Record<string, number>>({ type: "energy/fossil_energy_consumption", start_time: start.toISOString(), end_time: new Date().toISOString(), energy_statistic_ids: [id], co2_statistic_id: co2, period: "day" });
+      const v = Object.values(r ?? {});
+      return v.length ? v.reduce((a, b) => a + b, 0) : undefined;
+    } catch { return undefined; }
   }
 
   /** Today's water in litres and gas in its meter's unit, for each source and consumer, with each source's cost. */
@@ -512,8 +536,11 @@ export class EnergyCard extends LitElement {
   private renderGrid(w?: number) {
     const cost = this.today.cost;
     const exporting = w !== undefined && w < -5;
+    // Ringed with the grid's low-carbon and fossil shares when they are known.
+    const fossil = num(this.hass!.states[this.carbon().fossil ?? ""]);
     return this.node("grid", this.t("grid"), 86, 230, 46, svg`
       <circle cx="86" cy="230" r="46" class="disc" stroke=${GRID}></circle>
+      ${fossil !== undefined ? svg`<g class="carbon">${this.ring(86, 230, 40, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
       ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 196)}
       <text x="86" y="242" class="val" text-anchor="middle">${this.power(w === undefined ? undefined : Math.abs(w))}</text>
       <text x="86" y="259" class="lbl small" text-anchor="middle">${exporting ? this.t("exporting") : cost !== undefined ? this.money(cost) : ""}</text>
@@ -717,7 +744,7 @@ export class EnergyCard extends LitElement {
       body = html`<div class="sums">
         <div><div class="muted small">${this.t("grid_today")}</div><div class="num">${this.kwh(this.today.grid, 1)} kWh</div>${this.today.cost !== undefined ? html`<div class="muted small">${this.money(this.today.cost)}</div>` : nothing}</div>
         ${known(price) ? html`<div><div class="muted small">${this.t("price_now")}</div><div class="num">${currencySymbols(label(this.hass!, price!), this.hass!.locale?.language)}</div></div>` : nothing}
-      </div>`;
+      </div>${this.renderCarbon()}`;
     } else if (n === "battery") {
       const b = this.sources("battery")[0];
       title = this.t("battery"); main = known(s[b?.stat_soc ?? ""]) ? `${Math.round(num(s[b!.stat_soc!])!)} %` : undefined; info = b?.stat_soc;
@@ -790,6 +817,24 @@ export class EnergyCard extends LitElement {
       ${settings.length ? html`<h3>${this.t("settings")}</h3>${settings.map((id) => this.renderControl(id))}` : nothing}
       ${info ? html`<button class="btn" @click=${() => moreInfo(this, info)}><ha-icon icon="mdi:information-outline"></ha-icon>${this.t("more_info")}</button>` : nothing}
     </section>`;
+  }
+
+  /** The grid's carbon: its low-carbon share now, its intensity, and today's low-carbon energy. */
+  private renderCarbon() {
+    const { fossil: fid, intensity: iid } = this.carbon();
+    const fossil = num(this.hass!.states[fid ?? ""]), intensity = this.hass!.states[iid ?? ""];
+    if (fossil === undefined && !known(intensity)) return nothing;
+    const grid = this.today.grid, f = this.today.fossil;
+    const low = grid !== undefined && f !== undefined ? Math.max(0, grid - f) : undefined;
+    const pct = (v: number) => `${this.kwh(v, 1)} %`;
+    return html`<h3>${this.t("carbon")}</h3>
+      ${fossil !== undefined ? html`<div class="mix"><div style=${`width:${100 - fossil}%;background:${LOW_CARBON}`}></div><div style=${`width:${fossil}%;background:${FOSSIL}`}></div></div>
+        <div class="row tight"><span><i class="swatch" style=${`background:${LOW_CARBON}`}></i>${this.t("low_carbon")}</span><b>${pct(100 - fossil)}</b></div>
+        <div class="row tight"><span><i class="swatch" style=${`background:${FOSSIL}`}></i>${this.t("fossil")}</span><b>${pct(fossil)}</b></div>` : nothing}
+      <div class="sums">
+        ${known(intensity) ? html`<div><div class="muted small">${this.t("carbon_intensity")}</div><div class="num">${Math.round(num(intensity)!)} g/kWh</div></div>` : nothing}
+        ${low !== undefined ? html`<div><div class="muted small">${this.t("low_carbon_today")}</div><div class="num">${this.kwh(low, 1)} kWh</div>${grid ? html`<div class="muted small">${pct((100 * low) / grid)}</div>` : nothing}</div>` : nothing}
+      </div>`;
   }
 
   /** Today's hourly solar forecast, with the hour we are in. */
@@ -871,6 +916,10 @@ export class EnergyCard extends LitElement {
     .pack { display: grid; gap: 4px; }
     .gauge { height: 10px; background: var(--mc-soft); border-radius: 5px; overflow: hidden; }
     .gauge div { height: 100%; background: #2e9e6b; }
+    .mix { display: flex; height: 10px; border-radius: 5px; overflow: hidden; }
+    .carbon .arc { stroke-width: 3; }
+    .row.tight { min-height: 26px; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 8px; }
     .hours { display: flex; align-items: flex-end; gap: 3px; height: 70px; }
     .h { flex: 1; background: color-mix(in srgb, #e8a33d 45%, transparent); border-radius: 3px 3px 0 0; min-height: 2px; }
     .h.cur { background: #e8a33d; }

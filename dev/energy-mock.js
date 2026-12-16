@@ -54,6 +54,10 @@ add("number.car_target", 80, { friendly_name: "Hatchback Charge target", min: 55
 add("sensor.price", red ? 0.7295 : 0.1921, { unit_of_measurement: "EUR/kWh", friendly_name: "Price" });
 add("sensor.grid_import_cost", 1.61, { unit_of_measurement: "EUR" });
 // Water: mains with a price, and a rainwater tank; gas on demand.
+if (!q.has("nocarbon")) {
+  add("sensor.co2_fossil", night ? 4.2 : 6.15, { unit_of_measurement: "%", friendly_name: "Grid fossil fuel percentage" }, { device: "co2", platform: "co2signal", key: "fossil_fuel_percentage" });
+  add("sensor.co2_intensity", night ? 32 : 47, { unit_of_measurement: "gCO2eq/kWh", friendly_name: "CO2 intensity" }, { device: "co2", platform: "co2signal", key: "carbon_intensity" });
+}
 const water = !q.has("nowater"), gas = q.has("gas"), waterDevices = q.has("waterdevices");
 const LPM = { unit_of_measurement: "L/min", device_class: "volume_flow_rate" };
 add("sensor.mains_flow", night ? 0 : 7.8, { ...LPM, friendly_name: "Mains water flow" });
@@ -112,6 +116,7 @@ const hass = {
   formatEntityState: (e, s = e.state) => (e.attributes.unit_of_measurement ? `${s} ${e.attributes.unit_of_measurement}` : s),
   async callWS(msg) {
     if (msg.type === "energy/get_prefs") return prefs;
+    if (msg.type === "energy/fossil_energy_consumption") return { [new Date().toISOString()]: 0.58 };
     if (msg.type === "energy/solar_forecast") return { fc: { wh_hours: wh } };
     if (msg.type === "recorder/statistic_during_period") {
       // Water in litres when asked so, as the recorder converts it; gas in cubic metres.

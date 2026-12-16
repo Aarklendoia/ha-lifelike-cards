@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.6.2...v0.7.0) (2026-12-16)
+
+
+### Features
+
+* show water and gas next to the electricity ([#35](https://github.com/Aarklendoia/ha-lifelike-cards/issues/35)) ([34f3dde](https://github.com/Aarklendoia/ha-lifelike-cards/commit/34f3dde5481d3b0a2705feb03f55cff0f5881062)), refs [#34](https://github.com/Aarklendoia/ha-lifelike-cards/issues/34)
+
 ## [0.6.2](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.6.1...v0.6.2) (2026-12-16)
 
 

@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../core/styles";
 import { known, label, moreInfo, num, registerCard, type HassEntity, type HomeAssistant } from "../core/ha";
 import { language, translate, type Key } from "./localize";
-import { along, flowWidth, forecastBetween, spans, toWatts, topConsumers } from "./flows";
+import { along, currencySymbols, flowWidth, forecastBetween, spans, toWatts, topConsumers } from "./flows";
 
 export interface EnergyCardConfig {
   type: string;
@@ -275,7 +275,7 @@ export class EnergyCard extends LitElement {
       const e = id ? this.hass!.states[id] : undefined;
       if (!e) return nothing;
       const c = known(e) ? e.state : "unknown";
-      return html`<span class="tempo"><span class="dot" style="background:${COLOR[c] ?? "transparent"}"></span>${this.t(key)} <b>${this.t(`color_${COLOR[c] ? c : "unknown"}` as Key)}</b>${withPrice && known(price) ? html` · ${label(this.hass!, price!)}` : nothing}</span>`;
+      return html`<span class="tempo"><span class="dot" style="background:${COLOR[c] ?? "transparent"}"></span>${this.t(key)} <b>${this.t(`color_${COLOR[c] ? c : "unknown"}` as Key)}</b>${withPrice && known(price) ? html` · ${currencySymbols(label(this.hass!, price!), this.hass!.locale?.language)}` : nothing}</span>`;
     };
     const red = this.hass!.states[this.tp.red_days_left ?? ""], white = this.hass!.states[this.tp.white_days_left ?? ""];
     return html`<div class="head">
@@ -554,7 +554,7 @@ export class EnergyCard extends LitElement {
       title = this.t("grid"); main = `${this.power(w === undefined ? undefined : Math.abs(w))} ${w !== undefined && w < -5 ? this.t("exporting") : this.t("importing")}`; info = src?.stat_rate;
       body = html`<div class="sums">
         <div><div class="muted small">${this.t("grid_today")}</div><div class="num">${this.kwh(this.today.grid, 1)} kWh</div>${this.today.cost !== undefined ? html`<div class="muted small">${this.money(this.today.cost)}</div>` : nothing}</div>
-        ${known(price) ? html`<div><div class="muted small">${this.t("price_now")}</div><div class="num">${label(this.hass!, price!)}</div></div>` : nothing}
+        ${known(price) ? html`<div><div class="muted small">${this.t("price_now")}</div><div class="num">${currencySymbols(label(this.hass!, price!), this.hass!.locale?.language)}</div></div>` : nothing}
       </div>`;
     } else if (n === "battery") {
       const b = this.sources("battery")[0];

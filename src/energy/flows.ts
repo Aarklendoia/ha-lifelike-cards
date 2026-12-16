@@ -51,3 +51,15 @@ export function forecastBetween(whHours: Record<string, number>, start: number, 
 
 /** A flow line's width, from its power: thin for a trickle, thick past a few kilowatts. */
 export const flowWidth = (w: number) => 1.5 + 4.5 * Math.sqrt(Math.min(Math.abs(w), 5000) / 5000);
+
+/** A unit with its currency code shown as the currency's symbol, as the language writes it: "EUR/kWh" becomes "€/kWh". */
+export function currencySymbols(text: string, lang?: string): string {
+  return text.replace(/\b[A-Z]{3}\b/g, (code) => {
+    try {
+      const part = new Intl.NumberFormat(lang, { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency");
+      return part?.value ?? code;
+    } catch {
+      return code;
+    }
+  });
+}

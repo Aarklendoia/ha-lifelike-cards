@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 
 const { outputFiles } = await build({ entryPoints: ["src/energy/flows.ts"], bundle: true, format: "esm", write: false });
-const { toWatts, topConsumers, along, spans, forecastBetween } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
+const { toWatts, topConsumers, along, spans, forecastBetween, currencySymbols } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 test("powers in watts", () => {
   assert.equal(toWatts(0.474, "kW"), 474);
@@ -45,4 +45,11 @@ test("forecast energy between two times", () => {
   const wh = { "2026-12-16T09:00:00+01:00": 293, "2026-12-16T10:00:00+01:00": 382, "2026-12-17T10:00:00+01:00": 500 };
   const day = Date.parse("2026-12-16T00:00:00+01:00");
   assert.equal(forecastBetween(wh, day, day + 86400000), 675);
+});
+
+test("currency codes become symbols", () => {
+  assert.equal(currencySymbols("0,1921 EUR/kWh", "fr"), "0,1921 €/kWh");
+  assert.equal(currencySymbols("0.25 USD/kWh", "en"), "0.25 $/kWh");
+  assert.equal(currencySymbols("12 kWh", "fr"), "12 kWh");
+  assert.equal(currencySymbols("1 ZZZ/kWh", "fr"), "1 ZZZ/kWh");
 });

@@ -35,6 +35,8 @@ const MINUTE = 60000;
 const SOLAR = "#e8a33d", GRID = "#4a8fd4", BATTERY = "#2e9e6b", CAR = "#3b82c4", USE = "#e07a4f";
 /** The grid's low-carbon and fossil shares. */
 const LOW_CARBON = "#0f9d58", FOSSIL = "#a1887f";
+/** The grid circle is a little bigger than the others, to fit its carbon ring and both totals. */
+const GRID_R = 52;
 // Energy sold to the grid and energy put into the battery.
 const EXPORT = "#9b6bd6", CHARGE = "#d0608e";
 
@@ -47,15 +49,15 @@ interface Row { n: Node; name: string; w?: number; car?: boolean }
 interface Placed { r: Row; x: number; y: number; left: boolean; d: string; length: number }
 /** Wide: the sources left of the house, the consumers in a column on its right. */
 const WIDE: Layout = {
-  x: 0, width: 720, solar: [210, 70], grid: [86, 230], carbon: [44, 300], battery: [210, 390], home: [360, 230], water: [360, 68], gas: [360, 392],
-  solarHome: ["M226 113 Q226 214 306 214", 146], solarBattery: ["M210 116 L210 344", 228], solarGrid: ["M194 113 Q194 214 129 214", 135],
-  gridHome: ["M132 230 L304 230", 172], gridBattery: ["M129 246 Q194 246 194 347", 135], batteryHome: ["M226 347 Q226 246 306 246", 146],
+  x: 0, width: 720, solar: [210, 70], grid: [86, 230], carbon: [44, 308], battery: [210, 390], home: [360, 230], water: [360, 68], gas: [360, 392],
+  solarHome: ["M226 113 Q226 214 306 214", 146], solarBattery: ["M210 116 L210 344", 228], solarGrid: ["M194 113 Q194 214 136 214", 131],
+  gridHome: ["M138 230 L304 230", 166], gridBattery: ["M136 246 Q194 246 194 347", 131], batteryHome: ["M226 347 Q226 246 306 246", 146],
 };
 /** Narrow: turned a quarter, the grid on top and the consumers in two columns under the house. */
 const TALL: Layout = {
-  x: -6, width: 452, solar: [360, 190], grid: [220, 70], carbon: [276, 58], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
-  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M317 174 Q236 174 236 113", 120],
-  gridHome: ["M220 116 L220 274", 158], gridBattery: ["M204 113 Q204 174 123 174", 120], batteryHome: ["M123 206 Q204 206 204 276", 125],
+  x: -6, width: 452, solar: [360, 190], grid: [220, 70], carbon: [282, 58], battery: [80, 190], home: [220, 330], water: [80, 330], gas: [360, 330],
+  solarHome: ["M317 206 Q236 206 236 276", 125], solarBattery: ["M314 190 L126 190", 188], solarGrid: ["M317 174 Q236 174 236 120", 110],
+  gridHome: ["M220 122 L220 274", 152], gridBattery: ["M204 120 Q204 174 123 174", 110], batteryHome: ["M123 206 Q204 206 204 276", 125],
 };
 /** Water and gas: a colour per source, and one for their consumers. */
 const FLUID = {
@@ -630,13 +632,13 @@ export class EnergyCard extends LitElement {
     const exporting = w !== undefined && w < -5;
     // Ringed with the grid's low-carbon and fossil shares when they are known.
     const fossil = num(this.hass!.states[this.carbon().fossil ?? ""]);
-    return this.node("grid", this.t("grid"), cx, cy, 46, svg`
-      <circle cx=${cx} cy=${cy} r="46" class="disc" stroke=${GRID}></circle>
-      ${fossil !== undefined ? svg`<g class="carbon">${this.ring(cx, cy, 40, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
-      ${this.face("grid", cx, cy, 46, mdiTransmissionTower, cy - 38, 16)}
-      <text x=${cx} y=${cy - 8} class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
+    return this.node("grid", this.t("grid"), cx, cy, GRID_R, svg`
+      <circle cx=${cx} cy=${cy} r=${GRID_R} class="disc" stroke=${GRID}></circle>
+      ${fossil !== undefined ? svg`<g class="carbon">${this.ring(cx, cy, GRID_R - 7, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
+      ${this.face("grid", cx, cy, GRID_R, mdiTransmissionTower, cy - 42, 16)}
+      <text x=${cx} y=${cy - 9} class="lbl small" text-anchor="middle" style="fill:${GRID}">${this.today.grid !== undefined ? `→ ${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
       <text x=${cx} y=${cy + 7} class="lbl small" text-anchor="middle" style="fill:${EXPORT}">${this.today.exported !== undefined ? `← ${this.kwh(this.today.exported, 1)} kWh` : ""}</text>
-      <text x=${cx} y=${cy + 27} class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>
+      <text x=${cx} y=${cy + 29} class="val" text-anchor="middle" style=${exporting ? `fill:${EXPORT}` : nothing}>${this.power(w === undefined ? undefined : Math.abs(w))}</text>
       ${fossil !== undefined ? this.carbonLegend(fossil, legend) : nothing}`);
   }
 

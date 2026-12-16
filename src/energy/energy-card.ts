@@ -176,18 +176,19 @@ export class EnergyCard extends LitElement {
 
   private async loadToday() {
     if (!this.prefs) return;
-    const solar = await Promise.all(this.sources("solar").map((s) => this.change(s.stat_energy_from)));
+    const kwh = { energy: "kWh" };
+    const solar = await Promise.all(this.sources("solar").map((s) => this.change(s.stat_energy_from, kwh)));
     const grid = this.sources("grid")[0];
     const costId = grid?.stat_cost || (grid?.stat_energy_from && this.hass?.states[`${grid.stat_energy_from}_cost`] ? `${grid.stat_energy_from}_cost` : undefined);
     const to = grid?.stat_energy_to;
     const earnId = grid?.stat_compensation || (to && this.hass?.states[`${to}_compensation`] ? `${to}_compensation` : undefined);
     const bats = this.sources("battery");
     const total = async (ids: (string | undefined)[]) => {
-      const v = (await Promise.all(ids.map((id) => this.change(id)))).filter((x): x is number => x !== undefined);
+      const v = (await Promise.all(ids.map((id) => this.change(id, kwh)))).filter((x): x is number => x !== undefined);
       return v.length ? v.reduce((a, b) => a + b, 0) : undefined;
     };
     const [imported, cost, exported, earnedStat, charged, discharged, fossil] = await Promise.all([
-      this.change(grid?.stat_energy_from), this.change(costId), this.change(to), this.change(earnId),
+      this.change(grid?.stat_energy_from, kwh), this.change(costId), this.change(to, kwh), this.change(earnId),
       total(bats.map((b) => b.stat_energy_to)), total(bats.map((b) => b.stat_energy_from)), this.fossilToday(grid?.stat_energy_from),
     ]);
     // Earnings from their statistic, or from a fixed export price.
@@ -383,7 +384,7 @@ export class EnergyCard extends LitElement {
       ${this.renderHeader()}
       <div class="body">
         <div class="scene">${this.renderScene()}</div>
-        <div class="side">${this.selected ? this.renderDetail(this.selected) : [this.renderNight(), this.renderShedding(), this.renderToday()]}</div>
+        <div class="side">${this.selected ? this.renderDetail(this.selected) : [this.renderNight(), this.renderShedding()]}</div>
       </div>
     </ha-card>`;
   }
@@ -454,11 +455,11 @@ export class EnergyCard extends LitElement {
   }
 
   /** The node's picture from the `images` option, cut to its circle, or its icon. */
-  private face(key: keyof NonNullable<EnergyCardConfig["images"]>, cx: number, cy: number, r: number, icon: string, iconY: number) {
+  private face(key: keyof NonNullable<EnergyCardConfig["images"]>, cx: number, cy: number, r: number, icon: string, iconY: number, size = 24) {
     const src = this.config!.images?.[key];
     if (src) return svg`<clipPath id=${`clip-${key}`}><circle cx=${cx} cy=${cy} r=${r - 3}></circle></clipPath>
       <image href=${src} x=${cx - r} y=${cy - r} width=${r * 2} height=${r * 2} preserveAspectRatio="xMidYMid slice" clip-path=${`url(#clip-${key})`} class="photo"></image>`;
-    return svg`<path d=${icon} transform=${`translate(${cx - 12} ${iconY})`} class="icon"></path>`;
+    return svg`<path d=${icon} transform=${`translate(${cx - size / 2} ${iconY}) scale(${size / 24})`} class="icon"></path>`;
   }
 
   private renderScene() {
@@ -535,30 +536,28 @@ export class EnergyCard extends LitElement {
         ${items.length > 1 && sum > 0 ? this.ring(360, cy, r, items.map((x, i) => [shares[i] / sum, x.color]), false) : nothing}
         <path d=${pal.icon} transform=${`translate(348 ${cy - 36})`} class="icon"></path>
         <text x="360" y=${cy + 9} class="val" text-anchor="middle">${rate !== undefined ? this.rateLabel(k, rate) : vol ?? "—"}</text>
-        <text x="360" y=${cy + 26} class="lbl small" text-anchor="middle">${rate !== undefined ? vol ?? "" : this.t("today_short")}</text>
-        <text x="416" y=${up ? cy - 30 : cy + 40} class="lbl">${this.t(k)}</text>`)}`;
+        <text x="360" y=${cy + 26} class="lbl small" text-anchor="middle">${rate !== undefined ? vol ?? "" : this.t("today_short")}</text>`)}`;
   }
 
   private renderSolar(w?: number) {
     return this.node("solar", this.t("solar"), 210, 70, 46, svg`
       <circle cx="210" cy="70" r="46" class="disc" stroke=${SOLAR}></circle>
-      ${this.face("solar", 210, 70, 46, mdiSolarPowerVariant, 38)}
-      <text x="210" y="88" class="val" text-anchor="middle">${this.power(w)}</text>
-      <text x="150" y="40" class="lbl" text-anchor="end">${this.t("solar")}</text>`);
+      <text x="210" y="48" class="lbl small" text-anchor="middle">${this.today.solar !== undefined ? `${this.kwh(this.today.solar, 1)} kWh` : ""}</text>
+      ${this.face("solar", 210, 70, 46, mdiSolarPowerVariant, 53, 20)}
+      <text x="210" y="96" class="val" text-anchor="middle">${this.power(w)}</text>`);
   }
 
   private renderGrid(w?: number) {
-    const cost = this.today.cost;
     const exporting = w !== undefined && w < -5;
     // Ringed with the grid's low-carbon and fossil shares when they are known.
     const fossil = num(this.hass!.states[this.carbon().fossil ?? ""]);
     return this.node("grid", this.t("grid"), 86, 230, 46, svg`
       <circle cx="86" cy="230" r="46" class="disc" stroke=${GRID}></circle>
       ${fossil !== undefined ? svg`<g class="carbon">${this.ring(86, 230, 40, [[1 - fossil / 100, LOW_CARBON], [fossil / 100, FOSSIL]], false)}</g>` : nothing}
-      ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 196)}
-      <text x="86" y="242" class="val" text-anchor="middle">${this.power(w === undefined ? undefined : Math.abs(w))}</text>
-      <text x="86" y="259" class="lbl small" text-anchor="middle">${exporting ? this.t("exporting") : cost !== undefined ? this.money(cost) : ""}</text>
-      <text x="24" y="168" class="lbl">${this.t("grid")}</text>`);
+      <text x="86" y="208" class="lbl small" text-anchor="middle">${this.today.grid !== undefined ? `${this.kwh(this.today.grid, 1)} kWh` : ""}</text>
+      ${this.face("grid", 86, 230, 46, mdiTransmissionTower, 213, 20)}
+      <text x="86" y="249" class="val" text-anchor="middle">${this.power(w === undefined ? undefined : Math.abs(w))}</text>
+      <text x="86" y="262" class="lbl small" text-anchor="middle">${exporting ? this.t("exporting") : ""}</text>`);
   }
 
   /** The house, ringed with where its power comes from right now. */
@@ -568,9 +567,9 @@ export class EnergyCard extends LitElement {
     return this.node("home", this.t("home"), 360, 230, 56, svg`
       <circle cx="360" cy="230" r="56" class="disc"></circle>
       ${total > 0 ? this.ring(360, 230, 56, from.map(([v, c]) => [v / total, c]), false) : nothing}
-      ${this.face("home", 360, 230, 56, mdiHomeOutline, 192)}
-      <text x="360" y="234" class="lbl small" text-anchor="middle">${this.t("home")}</text>
-      <text x="360" y="256" class="val big" text-anchor="middle">${this.power(w)}</text>`);
+      <text x="360" y="203" class="lbl small" text-anchor="middle">${this.consumedToday() !== undefined ? `${this.kwh(this.consumedToday(), 1)} kWh` : ""}</text>
+      ${this.face("home", 360, 230, 56, mdiHomeOutline, 210)}
+      <text x="360" y="260" class="val big" text-anchor="middle">${this.power(w)}</text>`);
   }
 
   /** The battery, ringed with its charge. */
@@ -585,9 +584,9 @@ export class EnergyCard extends LitElement {
       ${this.face("battery", 210, 390, 46, mdiBatteryOutline, 358)}
       <text x="210" y="400" class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
       <text x="210" y="418" class="lbl small" text-anchor="middle">${w !== undefined && Math.abs(w) >= 5 ? this.power(Math.abs(w)) : ""}</text>
-      <text x="150" y="420" class="lbl" text-anchor="end">${this.t("battery")}</text>
-      <text x="150" y="438" class="lbl small" text-anchor="end">${state}</text>
-      <text x="150" y="455" class="lbl small" text-anchor="end">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
+      <text x="150" y="420" class="lbl" text-anchor="end">${state}</text>
+      <text x="150" y="438" class="lbl small" text-anchor="end">${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>
+      <text x="150" y="455" class="lbl small" text-anchor="end">${this.today.charged !== undefined || this.today.discharged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} · ↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>`);
   }
 
   private atReserve(soc: number) {
@@ -682,30 +681,6 @@ export class EnergyCard extends LitElement {
     const t = this.today;
     if (t.grid === undefined && t.solar === undefined) return undefined;
     return Math.max(0, (t.solar ?? 0) + (t.grid ?? 0) + (t.discharged ?? 0) - (t.exported ?? 0) - (t.charged ?? 0));
-  }
-
-  private renderToday() {
-    const t = this.today, today = this.dayForecast(0), tomorrow = this.dayForecast(1);
-    const used = this.consumedToday();
-    const own = used && t.grid !== undefined ? Math.max(0, Math.min(100, 100 * (1 - t.grid / used))) : undefined;
-    const hasGrid = this.sources("grid").length > 0, hasBattery = this.sources("battery").length > 0;
-    const tile = (key: Key, v: number | undefined, sub?: string) => html`<div><div class="muted small">${this.t(key)}</div><div class="num">${this.kwh(v, 1)} kWh</div>${sub ? html`<div class="muted small">${sub}</div>` : nothing}</div>`;
-    return html`<section class="box"><h3>${this.t("today")}</h3><div class="sums">
-      ${this.sources("solar").length ? tile("produced", t.solar, today !== undefined ? this.t("of_forecast", { kwh: this.kwh(today) }) : undefined) : nothing}
-      ${tile("consumed", used, own !== undefined ? this.t("self_sufficient", { pct: Math.round(own) }) : undefined)}
-      ${hasGrid ? tile("bought", t.grid, t.cost !== undefined ? this.money(t.cost) : undefined) : nothing}
-      ${hasGrid && this.sources("grid")[0].stat_energy_to ? tile("sold", t.exported, t.earned !== undefined ? this.money(t.earned) : undefined) : nothing}
-      ${hasBattery ? tile("stored", t.charged) : nothing}
-      ${hasBattery ? tile("taken_back", t.discharged) : nothing}
-      ${(["water", "gas"] as Fluid[]).map((k) => {
-        const ids = this.sources(k).map((x) => x.stat_energy_from ?? "");
-        const v = ids.map((id) => this.fluidToday[id]).filter((x): x is number => x !== undefined);
-        if (!v.length) return nothing;
-        const c = ids.map((id) => this.fluidToday[`cost:${id}`]).filter((x): x is number => x !== undefined);
-        return html`<div><div class="muted small">${this.t(k)}</div><div class="num">${this.volume(k, ids[0], v.reduce((a, b) => a + b, 0))}</div>${c.length ? html`<div class="muted small">${this.money(c.reduce((a, b) => a + b, 0))}</div>` : nothing}</div>`;
-      })}
-      ${tomorrow !== undefined ? html`<div><div class="muted small">${this.t("tomorrow")}</div><div class="num">${this.kwh(tomorrow)} kWh</div><div class="muted small">${this.t("forecast")}</div></div>` : nothing}
-    </div></section>`;
   }
 
   // --- Side panel: one device ------------------------------------------------------
@@ -804,7 +779,12 @@ export class EnergyCard extends LitElement {
       title = this.t("home");
       const parts = [this.sum("solar"), this.sum("grid"), this.sum("battery")].filter((x): x is number => x !== undefined);
       main = this.power(parts.length ? parts.reduce((a, b) => a + b, 0) : undefined);
-      body = html`<div class="list">${all.map((d) => html`<button class="row link" @click=${() => (this.selected = `dev:${d.id}`)}><span>${d.name}</span><b>${this.power(d.power)}</b></button>`)}</div>`;
+      const used = this.consumedToday(), t = this.today;
+      const own = used && t.grid !== undefined ? Math.max(0, Math.min(100, 100 * (1 - t.grid / used))) : undefined;
+      body = html`<div class="sums">
+        <div><div class="muted small">${this.t("consumed")}</div><div class="num">${this.kwh(used, 1)} kWh</div>${own !== undefined ? html`<div class="muted small">${this.t("self_sufficient", { pct: Math.round(own) })}</div>` : nothing}</div>
+        ${t.solar !== undefined ? html`<div><div class="muted small">${this.t("produced")}</div><div class="num">${this.kwh(t.solar, 1)} kWh</div></div>` : nothing}
+      </div><div class="list">${all.map((d) => html`<button class="row link" @click=${() => (this.selected = `dev:${d.id}`)}><span>${d.name}</span><b>${this.power(d.power)}</b></button>`)}</div>`;
     } else if (n.startsWith("src:")) {
       const [, k, i] = n.split(":") as [string, Fluid, string];
       const src = this.sources(k)[Number(i)], id = src?.stat_energy_from ?? "";
@@ -888,7 +868,7 @@ export class EnergyCard extends LitElement {
     .tempo { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--mc-line); font-size: 13px; }
     .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #9aa0a6; box-sizing: border-box; }
     .body { display: grid; gap: 16px; }
-    @container (min-width: 860px) { .body { grid-template-columns: minmax(0, 1fr) 340px; } }
+    @container (min-width: 860px) { .body { grid-template-columns: minmax(0, 820px) 340px; justify-content: center; } }
     .scene { background: var(--mc-soft); border-radius: 12px; }
     .scene svg { display: block; width: 100%; height: auto; }
     .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

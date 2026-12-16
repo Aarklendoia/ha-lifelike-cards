@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.11.0...v0.12.0) (2026-12-16)
+
+
+### Features
+
+* show both directions in the grid and battery circles ([#52](https://github.com/Aarklendoia/ha-lifelike-cards/issues/52)) ([442a23a](https://github.com/Aarklendoia/ha-lifelike-cards/commit/442a23a07fac9dade9f8e397a0f022c6bece8648)), refs [#51](https://github.com/Aarklendoia/ha-lifelike-cards/issues/51)
+
 ## [0.11.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.10.0...v0.11.0) (2026-12-16)
 
 

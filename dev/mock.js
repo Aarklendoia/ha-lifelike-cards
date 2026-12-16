@@ -1,4 +1,4 @@
-// Test bench outside Home Assistant. URL options: dark, view=3d, state=cleaning, alert, lang=fr, demo.
+// Test bench outside Home Assistant. URL options: dark, view=3d, state=cleaning, alert, lang=fr, demo, user (not an admin).
 // Maps are read from dev/local/ (ignored by git: a home's floor plan has no place in a public repository), or else
 // from the made-up home of dev/demo/ (always with `demo`).
 import * as mdi from "../node_modules/@mdi/js/mdi.js";
@@ -62,6 +62,22 @@ const hass = {
     if (service === "set_value" && domain === "time") { states[target.entity_id] = { ...states[target.entity_id], state: data.time }; card.hass = { ...hass, states: { ...states } }; hass.states = states; }
     if (service === "select_option") { states[target.entity_id] = { ...states[target.entity_id], state: data.option }; card.hass = { ...hass, states: { ...states } }; hass.states = states; }
   },
+};
+// The card's programs are scripts, written through Home Assistant's configuration API.
+const scripts = (window.scripts = {});
+// As in Home Assistant, every change brings a new hass object.
+const refresh = () => { card.hass = { ...card.hass, states: { ...states }, entities: { ...entities } }; };
+const saveScript = (id, config) => { scripts[id] = config; add(`script.${id}`, "off", { friendly_name: config.alias, icon: config.icon }, undefined, undefined, "script"); };
+if (!local) saveScript("lifelike_robot_quick_tidy", { alias: "Quick tidy", icon: "mdi:playlist-play", variables: { lifelike: { floor: floors[0].floor, rooms: [2, 1], repeat: 1, mode: "vacuum", fan_speed: "turbo", water: "", route: "" } }, sequence: [] });
+hass.user = { is_admin: !q.has("user") };
+hass.callApi = async (method, path, data) => {
+  const id = path.split("/").pop();
+  calls.push(["api", method, path, data]);
+  if (method === "GET") { if (!scripts[id]) throw new Error("404"); return structuredClone(scripts[id]); }
+  if (method === "POST") saveScript(id, data);
+  if (method === "DELETE") { delete scripts[id]; delete states[`script.${id}`]; delete entities[`script.${id}`]; }
+  refresh();
+  return { result: "ok" };
 };
 const card = (window.card = document.createElement("lifelike-roborock-card"));
 card.setConfig({ type: "custom:lifelike-roborock-card", entity: V, ...(local && { image: "local/qrevo-curv-2-flow.webp" }), default_view: q.get("view") ?? "2d" });

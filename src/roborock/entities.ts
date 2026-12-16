@@ -42,17 +42,21 @@ export interface Found {
   roles: Record<string, string>;
   /** Routines created in the Roborock app. */
   programs: string[];
+  /** The card's own programs: scripts named script.lifelike_<robot>_…, see programs.ts. */
+  scripts: string[];
   /** Map images, one per floor, with their calibration (Roborock Custom Map integration). */
   maps: string[];
 }
 
 export function findEntities(hass: HomeAssistant, vacuum: string, overrides: Record<string, string> = {}): Found {
-  const roles: Record<string, string> = {}, programs: string[] = [], maps: string[] = [];
+  const roles: Record<string, string> = {}, programs: string[] = [], maps: string[] = [], scripts: string[] = [];
+  const own = `script.lifelike_${vacuum.split(".")[1]}_`;
   const device = hass.devices?.[hass.entities?.[vacuum]?.device_id ?? ""];
   const name = device?.name ?? "\0";
   // The dock is a separate device named "<robot> Dock"; the map comes from another integration, under the robot's name.
   const near = new Set(Object.values(hass.devices ?? {}).filter((d) => d.id === device?.id || d.name === name || d.name === `${name} Dock`).map((d) => d.id));
   for (const e of Object.values(hass.entities ?? {})) {
+    if (e.platform === "script" && e.entity_id.startsWith(own) && hass.states[e.entity_id]) scripts.push(e.entity_id);
     if (!e.device_id || !near.has(e.device_id) || !hass.states[e.entity_id]) continue;
     const domain = e.entity_id.split(".")[0];
     if (domain === "image" && hass.states[e.entity_id].attributes.calibration_points) maps.push(e.entity_id);
@@ -62,7 +66,7 @@ export function findEntities(hass: HomeAssistant, vacuum: string, overrides: Rec
     else if (domain === "button" && !e.translation_key) programs.push(e.entity_id);
     else if (domain === "sensor" && hass.states[e.entity_id].attributes.device_class === "battery") roles.battery = e.entity_id;
   }
-  return { roles: { ...roles, ...overrides }, programs, maps };
+  return { roles: { ...roles, ...overrides }, programs, maps, scripts: scripts.sort() };
 }
 
 const ICONS: [RegExp, string][] = [

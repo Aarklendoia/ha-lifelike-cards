@@ -14,6 +14,7 @@ First card: **Roborock** (designed around a Qrevo Curv 2 Flow).
 - **Rooms** in the order you pick them, **zones** you draw (up to five), **go to a point**, one to three passes.
 - **Several floors**: look at one floor without switching the robot's.
 - **Live robot** while cleaning, with the current room highlighted.
+- **Programs** you create, edit and delete from the card: rooms in order, floor, passes, mode, suction, water flow, route.
 - Settings, including do-not-disturb hours, dock (tanks, washing, drying, emptying), app routines, maintenance.
 
 The card is available in English and French, and follows your Home Assistant language.
@@ -50,11 +51,26 @@ grid_options:
 | `position_interval` | `5` | Seconds between two position requests while cleaning; `0` to never ask |
 | `clean_script` | none | Script called to clean another floor. Unlike the card, it carries on once the page is closed |
 | `clean_script_variables` | `floor`, `rooms` | Names of the script variables that receive the floor name and the list of room numbers |
-| `programs` | all | Routine buttons to show |
+| `programs` | all | App routine buttons to show, in this order (the card's own programs are always shown) |
 | `room_icons` | from the name | Icon by room name |
 | `entities` | detected | Forces an entity: see the roles in `src/roborock/entities.ts` |
 
 Manufacturer pictures are copyrighted, so none are included here. Put your own in `/config/www/`.
+
+### Programs
+
+Routines made in the Roborock app can only be run from Home Assistant: the integration cannot create or change them.
+The card has its own programs instead. **New program** opens an editor: pick the rooms on the map in cleaning order
+(on the floor shown), name the program, and set what it changes; *Unchanged* keeps the robot's current setting.
+
+Each program is saved as a Home Assistant script, `script.lifelike_<robot>_<name>`, so automations, voice assistants
+and other dashboards can run it too. It switches the robot's map when needed, applies the settings, then cleans the
+rooms. Edit or delete it from the card (the pencil next to it), not in the script editor: the card rebuilds the script
+from the `lifelike` variable on every save.
+
+- Creating, editing and deleting programs takes an administrator account; anyone can run them.
+- Like Home Assistant's script editor, saving rewrites `scripts.yaml` and drops its comments.
+- The robot does not move between floors by itself: before running a program for another floor, the card asks you to carry it there.
 
 ## Development
 

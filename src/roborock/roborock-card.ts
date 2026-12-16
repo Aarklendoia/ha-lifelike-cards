@@ -7,6 +7,7 @@ import { findEntities, roomIcon, type Found } from "./entities";
 import { parseMap, type ParsedMap } from "./map-parse";
 import { MapView, type MapTool, type Zone } from "./map-view";
 import { emptyProgram, programId, programScript, readProgram, type Program } from "./programs";
+import { backupMap, deleteMap, renameMap, restoreMap, saveNewMap, startMapping, type MapCommand } from "./maps";
 
 export interface RoborockCardConfig {
   type: string;
@@ -58,7 +59,10 @@ export class RoborockCard extends LitElement {
   @state() private view3d = false;
   @state() private big = false;
   @state() private pathOn?: boolean;
-  @state() private ask?: { text: string; go: string; run: () => Promise<unknown> };
+  /** A question before acting. `where` puts it in the robot maps section instead of under the map. */
+  @state() private ask?: { text: string; go: string; run: () => Promise<unknown>; where?: "maps" };
+  @state() private renaming?: { flag: number; name: string };
+  @state() private mapsOpen = false;
   /** Program being created (no id) or edited. Its floor and rooms are the ones picked on the map. */
   @state() private edit?: Program & { id?: string };
   @state() private busy = false;
@@ -71,7 +75,7 @@ export class RoborockCard extends LitElement {
 
   private found: Found = { roles: {}, programs: [], maps: [], scripts: [] };
   private watched: string[] = [];
-  private names?: { name: string; rooms: Record<string, string> }[];
+  @state() private names?: { flag: number; name: string; rooms: Record<string, string> }[];
   private view?: MapView;
   private canvas?: HTMLCanvasElement;
   private loaded?: string;
@@ -210,7 +214,7 @@ export class RoborockCard extends LitElement {
     try {
       const r = await this.hass!.callService("roborock", "get_maps", {}, { entity_id: this.config!.entity }, false, true);
       const maps = r?.response?.[this.config!.entity]?.maps ?? [];
-      this.names = maps.map((m: any) => ({ name: m.name, rooms: Object.fromEntries(Object.entries(m.rooms ?? {})) }));
+      this.names = maps.map((m: any) => ({ flag: Number(m.flag), name: m.name || `Map ${m.flag}`, rooms: Object.fromEntries(Object.entries(m.rooms ?? {})) }));
       this.readFloors();
     } catch (err) {
       console.warn("lifelike-roborock-card: room names unavailable", err);
@@ -454,6 +458,90 @@ export class RoborockCard extends LitElement {
     });
   }
 
+  // --- Robot maps (admin) ----------------------------------------------------------------------
+  /** The map the robot has loaded; none after a mapping run, until the new map is saved. */
+  private get loadedMap() {
+    const sel = this.ent("floor");
+    return known(sel) ? this.names?.find((m) => m.name === sel.state) : undefined;
+  }
+
+  /** A mapping run ended with a map the robot has not saved yet. */
+  private get unsavedMap() {
+    const sel = this.ent("floor"), v = this.vacuum?.state;
+    // "unavailable" is a reload or a lost link, not a new map.
+    return sel?.state === "unknown" && !!this.names && (v === "docked" || v === "idle");
+  }
+
+  /** Send a map command, then reload what Home Assistant knows of the maps. */
+  private async mapCommand(c: MapCommand, reload = true) {
+    await this.call("vacuum", "send_command", c.params === undefined ? { command: c.command } : { command: c.command, params: c.params });
+    if (reload) await this.reloadMaps();
+  }
+
+  /**
+   * The integration reads the map list once, and the map images (Roborock Custom Map) are made
+   * when that integration starts: reload both, then read the names again.
+   */
+  private async reloadMaps() {
+    await this.call("homeassistant", "reload_config_entry", {}, this.config!.entity);
+    const image = this.found.maps[0];
+    if (image) await this.call("homeassistant", "reload_config_entry", {}, image);
+    this.names = undefined;
+  }
+
+  private mapAsk(text: string, go: string, done: string, c: MapCommand, reload = true) {
+    this.ask = { where: "maps", text, go, run: async () => { await this.mapCommand(c, reload); this.say(done); } };
+  }
+
+  private renameLoaded() {
+    const r = this.renaming!, name = r.name.trim();
+    if (!name) return;
+    this.renaming = undefined;
+    void this.run(this.t("say_map_renamed", { name }), () => this.mapCommand(renameMap(r.flag, name)));
+  }
+
+  private renderMaps() {
+    if (!this.admin || !this.names?.length && !this.unsavedMap) return nothing;
+    const loaded = this.loadedMap, busy = this.busy, still = this.running || this.paused;
+    const act = (icon: string, title: string, fn: () => void, off = false) =>
+      html`<button class="btn icon" aria-label=${title} title=${title} ?disabled=${busy || still || off} @click=${fn}><ha-icon icon=${icon}></ha-icon></button>`;
+    return html`<section class="maps">
+      <details .open=${this.mapsOpen || this.unsavedMap} @toggle=${(ev: Event) => (this.mapsOpen = (ev.target as HTMLDetailsElement).open)}>
+        <summary><h3>${this.t("maps")}</h3></summary>
+        <div class="fields">
+          ${(this.names ?? []).map((m) => {
+            const on = m.flag === loaded?.flag;
+            if (this.renaming?.flag === m.flag) {
+              return html`<form class="field" @submit=${(ev: Event) => { ev.preventDefault(); this.renameLoaded(); }}>
+                <input class="name" .value=${this.renaming.name} aria-label=${this.t("map_name")} maxlength="24"
+                  @input=${(ev: Event) => (this.renaming = { flag: m.flag, name: (ev.target as HTMLInputElement).value })} />
+                <span class="acts">${act("mdi:check", this.t("save"), () => this.renameLoaded())}
+                  ${act("mdi:close", this.t("cancel"), () => (this.renaming = undefined))}</span></form>`;
+            }
+            return html`<div class="field"><span>${m.name}${on ? html` <small class="muted">${this.t("map_loaded")}</small>` : nothing}</span>
+              <span class="acts">
+                ${on
+                  ? html`${act("mdi:pencil", this.t("map_rename"), () => (this.renaming = { flag: m.flag, name: m.name }))}
+                      ${act("mdi:content-save-outline", this.t("map_backup"), () => this.mapAsk(this.t("map_backup_ask", { name: m.name }), this.t("map_backup"), this.t("say_map_backup", { name: m.name }), backupMap(m.flag)))}
+                      ${act("mdi:backup-restore", this.t("map_restore"), () => this.mapAsk(this.t("map_restore_ask", { name: m.name }), this.t("map_restore"), this.t("say_map_restored", { name: m.name }), restoreMap(m.flag)))}`
+                  : nothing}
+                ${act("mdi:delete-outline", this.t("delete"), () => this.mapAsk(this.t("map_delete_ask", { name: m.name }), this.t("delete"), this.t("say_deleted", { name: m.name }), deleteMap(m.flag)))}
+              </span></div>`;
+          })}
+        </div>
+        ${this.ask?.where
+          ? html`<div class="ask"><span>${this.ask.text}</span>
+              <button class="btn primary" ?disabled=${busy} @click=${() => this.run("", this.ask!.run)}>${this.ask.go}</button>
+              <button class="btn" @click=${() => (this.ask = undefined)}>${this.t("cancel")}</button></div>`
+          : this.unsavedMap
+            ? html`<div class="row"><button class="btn primary grow" ?disabled=${busy}
+                @click=${() => this.run(this.t("say_map_saved"), () => this.mapCommand(saveNewMap()))}><ha-icon icon="mdi:map-check-outline"></ha-icon>${this.t("map_save_new")}</button></div>`
+            : html`<div class="row"><button class="btn grow" ?disabled=${busy || still || this.vacuum!.state !== "docked"}
+                @click=${() => this.mapAsk(this.t("map_new_ask"), this.t("map_new_go"), this.t("say_mapping"), startMapping(), false)}><ha-icon icon="mdi:map-plus"></ha-icon>${this.t("map_new")}</button></div>`}
+      </details>
+    </section>`;
+  }
+
   private deleteProgram() {
     const { id, name } = this.edit!;
     this.ask = {
@@ -528,7 +616,7 @@ export class RoborockCard extends LitElement {
       ${this.renderHeader()}
       <div class="body">
         <div class="main">${this.renderStage()}</div>
-        <div class="side">${this.renderSettings()}${this.renderStation()}${this.renderWear()}</div>
+        <div class="side">${this.renderSettings()}${this.renderStation()}${this.renderWear()}${this.renderMaps()}</div>
       </div>
     </ha-card>`;
   }
@@ -642,7 +730,7 @@ export class RoborockCard extends LitElement {
     const wrongFloor = !this.here && (tool !== "rooms" || !n);
     const area = this.map?.rooms.filter((r) => this.picked.includes(r.id)).reduce((s, r) => s + r.area, 0) ?? 0;
     return html`<div class="actions">
-      ${this.ask
+      ${this.ask && !this.ask.where
         ? html`<div class="ask"><span>${this.ask.text}</span>
             <button class="btn primary" ?disabled=${busy} @click=${() => this.run("", this.ask!.run)}>${this.ask.go}</button>
             <button class="btn" @click=${() => (this.ask = undefined)}>${this.t("cancel")}</button></div>`
@@ -909,6 +997,15 @@ export class RoborockCard extends LitElement {
     .editor input.name { flex: 1; max-width: 60%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--mc-soft); color: inherit; font: inherit; }
     .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--mc-warn) 18%, transparent); }
     .ask span { flex: 1 1 240px; }
+    .maps summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+    .maps summary::-webkit-details-marker { display: none; }
+    .maps summary::after { content: "▾"; opacity: 0.6; transition: transform 0.2s; }
+    .maps details:not([open]) summary::after { transform: rotate(-90deg); }
+    .maps summary h3 { margin: 0; }
+    .maps .acts { display: flex; gap: 4px; flex: none; }
+    .maps .field > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .maps .field input.name { flex: 1; min-width: 0; }
+    .maps .row, .maps .ask { margin-top: 8px; }
     .note { font-size: 14px; }
     .note.err { color: var(--mc-err); }
 

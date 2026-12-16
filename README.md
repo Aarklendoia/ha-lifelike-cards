@@ -15,6 +15,7 @@ First card: **Roborock** (designed around a Qrevo Curv 2 Flow).
 - **Several floors**: look at one floor without switching the robot's.
 - **Live robot** while cleaning, with the current room highlighted.
 - **Programs** you create, edit and delete from the card: rooms in order, floor, passes, mode, suction, water flow, route.
+- **Robot maps** managed from the card, without the Roborock app: rename, back up, restore, delete, map a new floor.
 - Settings, including do-not-disturb hours, dock (tanks, washing, drying, emptying), app routines, maintenance.
 
 The card is available in English and French, and follows your Home Assistant language.
@@ -71,6 +72,20 @@ from the `lifelike` variable on every save.
 - Creating, editing and deleting programs takes an administrator account; anyone can run them.
 - Like Home Assistant's script editor, saving rewrites `scripts.yaml` and drops its comments.
 - The robot does not move between floors by itself: before running a program for another floor, the card asks you to carry it there.
+
+### Robot maps
+
+The Roborock integration can only load a saved map. **Robot maps**, at the bottom of the card, sends the robot the
+commands the Roborock app uses, so a home served by a local server (or without the app) can still manage its maps:
+
+- **Rename**, **Back up** and **Restore the backup** act on the loaded map. The robot keeps one backup per map.
+- **Delete** removes a map with its rooms, zones and walls. It cannot be undone.
+- **Map a new floor** sends the robot out from its dock to map the floor it is on, without cleaning. When it is back,
+  **Save the new map** keeps it. A robot holds a limited number of maps (four on the robots recorded so far): delete one first if needed.
+
+After each change the card reloads the Roborock and Roborock Custom Map integrations, so that Home Assistant picks up
+the new list. It takes an administrator account. The commands come from [LocalRock](https://github.com/DonSidro/LocalRock),
+which recorded them from the Roborock app.
 
 ## Development
 

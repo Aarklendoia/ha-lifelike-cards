@@ -32,7 +32,9 @@ const add = (id, state, attributes = {}, key, dev = "d1", platform = "roborock")
   entities[id] = { entity_id: id, device_id: dev, platform, translation_key: key };
 };
 add(V, run ? "cleaning" : "docked", { friendly_name: "Qrevo Curv 2 Flow", fan_speed: "balanced", fan_speed_list: ["quiet", "balanced", "turbo", "max", "max_plus", "off", "smart_mode", "custom"] }, "roborock");
-add("select.f", floors[0].floor, { options: floors.map((f) => f.floor) }, "selected_map");
+// The robot's saved maps, changed by the map commands (?unsaved: a mapping run just ended).
+const maps = (window.maps = floors.map((f, flag) => ({ flag, name: f.floor, floor: f })));
+add("select.f", q.has("unsaved") ? "unknown" : floors[0].floor, { options: floors.map((f) => f.floor) }, "selected_map");
 add("select.m", "vac_and_mop", { options: ["vacuum", "vac_and_mop", "mop"] }, "cleaning_mode");
 add("select.w", "medium", { options: ["off", "slight", "low", "gentle", "medium", "moderate", "high", "extreme"] }, "mop_intensity");
 add("select.r", "standard", { options: ["standard", "deep_plus", "fast", "smart_mode", "custom"] }, "mop_mode");
@@ -56,9 +58,22 @@ const hass = {
   devices: { d1: { id: "d1", name: "Qrevo Curv 2 Flow" }, d2: { id: "d2", name: "Qrevo Curv 2 Flow Dock" }, d3: { id: "d3", name: "Qrevo Curv 2 Flow" } },
   formatEntityState: (e, s) => text(s), formatEntityAttributeValue: (e, a, v) => text(v),
   async callService(domain, service, data, target) {
-    if (service === "get_maps") return { response: { [V]: { maps: floors.map((f, flag) => ({ flag, name: f.floor, rooms: f.names })) } } };
+    if (service === "get_maps") return { response: { [V]: { maps: maps.map((m) => ({ flag: m.flag, name: m.name, rooms: m.floor.names })) } } };
     if (service === "get_vacuum_current_position") { k++; const s = floors[0].start ?? { x: 27200, y: 24600 }; return { response: { [V]: { x: s.x + 250 * k, y: s.y } } }; }
     calls.push([domain, service, data, target]);
+    if (service === "send_command") {
+      const p = data.params, flag = Array.isArray(p) ? (typeof p[0] === "number" ? p[0] : p[0]?.multi_map) : p?.map_flag;
+      const m = maps.find((x) => x.flag === flag);
+      if (data.command === "del_map") maps.splice(maps.indexOf(m), 1);
+      if (data.command === "name_multi_map") { if (states["select.f"].state === (m.name || `Map ${m.flag}`)) states["select.f"].state = p[0].name; m.name = p[0].name; }
+      if (data.command === "manual_segment_map") maps.push({ flag: Math.max(-1, ...maps.map((x) => x.flag)) + 1, name: "", floor: floors[0] });
+      if (data.command === "manual_segment_map") states["select.f"].state = "";
+    }
+    if (service === "reload_config_entry") {
+      const names = maps.map((x) => x.name || `Map ${x.flag}`), sel = states["select.f"];
+      states["select.f"] = { ...sel, state: names.includes(sel.state) ? sel.state : sel.state === "" ? names.at(-1) : "unknown", attributes: { options: names } };
+      refresh();
+    }
     if (service === "set_value" && domain === "time") { states[target.entity_id] = { ...states[target.entity_id], state: data.time }; card.hass = { ...hass, states: { ...states } }; hass.states = states; }
     if (service === "select_option") { states[target.entity_id] = { ...states[target.entity_id], state: data.option }; card.hass = { ...hass, states: { ...states } }; hass.states = states; }
   },

@@ -536,7 +536,7 @@ export class EnergyCard extends LitElement {
       ${this.renderFluid("water", L.water, L.home)}
       ${this.renderFluid("gas", L.gas, L.home)}
       ${this.renderHome(home, f, L.home)}
-      ${hasBattery ? this.renderBattery(battery, L.battery, v) : nothing}
+      ${hasBattery ? this.renderBattery(L.battery) : nothing}
       ${placed.map((p) => this.renderConsumer(p.r, p.x, p.y, p.left, v ? 12 : 16))}
     </svg>`;
   }
@@ -651,20 +651,17 @@ export class EnergyCard extends LitElement {
       <text x=${cx} y=${cy + 30} class="val big" text-anchor="middle">${this.power(w)}</text>`);
   }
 
-  /** The battery, ringed with its charge; what is left beside it, or under it when tall. */
-  private renderBattery(w: number | undefined, [cx, cy]: Point, under: boolean) {
+  /** The battery, ringed with its charge. */
+  private renderBattery([cx, cy]: Point) {
     const b = this.sources("battery")[0];
     const soc = num(this.hass!.states[b?.stat_soc ?? ""]);
-    const cap = b?.capacity;
-    const [lx, ly, anchor] = under ? [cx, cy + 62, "middle"] : [cx - 60, cy + 34, "end"];
     return this.node("battery", this.t("battery"), cx, cy, 46, svg`
       <circle cx=${cx} cy=${cy} r="46" class="disc"></circle>
       ${this.ring(cx, cy, 46, [[(soc ?? 0) / 100, level(soc)]])}
       ${this.face("battery", cx, cy, 46, mdiBatteryOutline, cy - 38, 16)}
       <text x=${cx} y=${cy - 5} class="val" text-anchor="middle">${soc === undefined ? "—" : `${Math.round(soc)} %`}</text>
       <text x=${cx} y=${cy + 13} class="lbl small" text-anchor="middle" style="fill:${CHARGE}">${this.today.charged !== undefined ? `↓ ${this.kwh(this.today.charged, 1)} kWh` : ""}</text>
-      <text x=${cx} y=${cy + 28} class="lbl small" text-anchor="middle" style="fill:${BATTERY}">${this.today.discharged !== undefined ? `↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>
-      <text x=${lx} y=${ly} class="lbl small" text-anchor=${anchor}>${soc !== undefined && cap ? this.t("battery_left", { left: this.kwh((soc / 100) * cap, 1), cap: this.kwh(cap, 1) }) : ""}</text>`);
+      <text x=${cx} y=${cy + 28} class="lbl small" text-anchor="middle" style="fill:${BATTERY}">${this.today.discharged !== undefined ? `↑ ${this.kwh(this.today.discharged, 1)} kWh` : ""}</text>`);
   }
 
   private carName(battery: string) {
@@ -945,6 +942,8 @@ export class EnergyCard extends LitElement {
     @container (min-width: 860px) {
       .body { grid-template-columns: minmax(0, 820px) 340px; justify-content: center; }
       .side { height: 0; min-height: 100%; overflow-y: auto; scrollbar-width: thin; }
+      /* The panel scrolls as a whole: no second scroll bar inside it. */
+      .side .list { max-height: none; overflow: visible; }
     }
     .scene { background: var(--mc-soft); border-radius: 12px; }
     .scene svg { display: block; width: 100%; height: auto; }

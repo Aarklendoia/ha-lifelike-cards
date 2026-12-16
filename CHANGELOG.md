@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.14.0...v0.15.0) (2026-12-16)
+
+
+### Features
+
+* legend for the grid's carbon ring ([#66](https://github.com/Aarklendoia/ha-lifelike-cards/issues/66)) ([caabf28](https://github.com/Aarklendoia/ha-lifelike-cards/commit/caabf2834cbad565e354de262807a7ac99d4bcf8)), refs [#65](https://github.com/Aarklendoia/ha-lifelike-cards/issues/65)
+
+
+### Bug Fixes
+
+* one scroll bar in the energy side panel, no battery text ([#63](https://github.com/Aarklendoia/ha-lifelike-cards/issues/63)) ([53dd9a6](https://github.com/Aarklendoia/ha-lifelike-cards/commit/53dd9a627176589189813120608b78a36cd9d1f8)), refs [#62](https://github.com/Aarklendoia/ha-lifelike-cards/issues/62)
+
 ## [0.14.0](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.13.0...v0.14.0) (2026-12-16)
 
 

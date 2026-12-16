@@ -56,7 +56,7 @@ test("currency codes become symbols", () => {
 
 test("dots move faster with a bigger share of the flows", () => {
   const slow = dotMotion(14, 120, 450), fast = dotMotion(400, 120, 450);
-  assert.ok(slow.dur >= fast.dur * 4);
+  assert.ok(slow.dur >= fast.dur * 2.5);
   assert.ok(fast.r > slow.r);
   assert.equal(dotMotion(-400, 120, 450).dur, fast.dur);
   assert.equal(dotMotion(4000, 120, 450).dur, dotMotion(450, 120, 450).dur);

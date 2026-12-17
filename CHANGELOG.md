@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/Aarklendoia/ha-roborock-card/compare/v2.0.0...v2.1.0) (2026-12-17)
+
+
+### Features
+
+* set routines, floor script variables, room icons and forced entities in the visual editor ([#81](https://github.com/Aarklendoia/ha-roborock-card/issues/81)) ([5428eb0](https://github.com/Aarklendoia/ha-roborock-card/commit/5428eb0a7ebb56624bc0eefb11669d6ca113eabe))
+
 ## [2.0.0](https://github.com/Aarklendoia/ha-roborock-card/compare/v1.0.0...v2.0.0) (2026-12-17)
 
 

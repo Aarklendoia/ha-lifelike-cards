@@ -1,6 +1,6 @@
 {
   "name": "ha-roborock-card",
-  "version": "0.16.1",
+  "version": "1.0.0",
   "description": "Home Assistant card for Roborock robot vacuums: 2D and 3D map, rooms, zones, programs and robot maps",
   "type": "module",
   "main": "dist/ha-roborock-card.js",

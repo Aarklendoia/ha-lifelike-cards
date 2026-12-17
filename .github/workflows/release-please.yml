@@ -26,7 +26,7 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   # The Marketplace (HACS) installs the card from the release asset
-  # ha-lifelike-cards.js. release-please opens the release as a draft, which the
+  # ha-roborock-card.js. release-please opens the release as a draft, which the
   # Marketplace ignores, and it is published once the asset is attached:
   # never a published release without its card.
   upload:
@@ -42,7 +42,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: |
-          gh release upload "$TAG" dist/ha-lifelike-cards.js --clobber
+          gh release upload "$TAG" dist/ha-roborock-card.js --clobber
           gh release edit "$TAG" --draft=false --latest
         env:
           TAG: ${{ needs.release-please.outputs.tag_name }}

@@ -83,7 +83,7 @@ const scripts = (window.scripts = {});
 // As in Home Assistant, every change brings a new hass object.
 const refresh = () => { card.hass = { ...card.hass, states: { ...states }, entities: { ...entities } }; };
 const saveScript = (id, config) => { scripts[id] = config; add(`script.${id}`, "off", { friendly_name: config.alias, icon: config.icon }, undefined, undefined, "script"); };
-if (!local) saveScript("lifelike_robot_quick_tidy", { alias: "Quick tidy", icon: "mdi:playlist-play", variables: { lifelike: { floor: floors[0].floor, rooms: [2, 1], repeat: 1, mode: "vacuum", fan_speed: "turbo", water: "", route: "" } }, sequence: [] });
+if (!local) saveScript("roborock_robot_quick_tidy", { alias: "Quick tidy", icon: "mdi:playlist-play", variables: { program: { floor: floors[0].floor, rooms: [2, 1], repeat: 1, mode: "vacuum", fan_speed: "turbo", water: "", route: "" } }, sequence: [] });
 hass.user = { is_admin: !q.has("user") };
 hass.callApi = async (method, path, data) => {
   const id = path.split("/").pop();
@@ -94,7 +94,7 @@ hass.callApi = async (method, path, data) => {
   refresh();
   return { result: "ok" };
 };
-const card = (window.card = document.createElement("lifelike-roborock-card"));
-card.setConfig({ type: "custom:lifelike-roborock-card", entity: V, ...(local && { image: "local/qrevo-curv-2-flow.webp" }), default_view: q.get("view") ?? "2d" });
+const card = (window.card = document.createElement("roborock-card"));
+card.setConfig({ type: "custom:roborock-card", entity: V, ...(local && { image: "local/qrevo-curv-2-flow.webp" }), default_view: q.get("view") ?? "2d" });
 card.hass = hass;
 document.body.append(card);

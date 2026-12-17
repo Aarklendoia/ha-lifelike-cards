@@ -2,7 +2,7 @@
 // Maps are read from dev/local/ (ignored by git: a home's floor plan has no place in a public repository), or else
 // from the made-up home of dev/demo/ (always with `demo`).
 import * as mdi from "../node_modules/@mdi/js/mdi.js";
-import "../dist/ha-lifelike-cards.js";
+import "../dist/ha-roborock-card.js";
 const q = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", q.has("dark"));
 customElements.define("ha-icon", class extends HTMLElement {

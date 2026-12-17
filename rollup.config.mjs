@@ -6,7 +6,7 @@ const dev = process.env.ROLLUP_WATCH;
 
 export default {
   input: "src/index.ts",
-  output: { file: "dist/ha-lifelike-cards.js", format: "es", sourcemap: !!dev },
+  output: { file: "dist/ha-roborock-card.js", format: "es", sourcemap: !!dev },
   plugins: [
     resolve(),
     // Transpile only: types are checked by `tsc --noEmit`.

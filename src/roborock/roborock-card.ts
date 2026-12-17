@@ -13,7 +13,7 @@ export interface RoborockCardConfig {
   type: string;
   entity: string;
   name?: string;
-  /** Cut-out picture of the device, e.g. /local/lifelike-cards/qrevo.webp. */
+  /** Cut-out picture of the device, e.g. /local/ha-roborock-card/qrevo.webp. */
   image?: string;
   map_height?: number;
   default_view?: "2d" | "3d";
@@ -1091,4 +1091,4 @@ function batteryIcon(v: number, charging: boolean) {
   return step >= 100 ? "mdi:battery" : step < 10 ? "mdi:battery-outline" : `mdi:battery-${step}`;
 }
 
-registerCard("lifelike-roborock-card", "Roborock (Lifelike)", "Roborock robot: 2D/3D map, rooms, zones, dock and maintenance.");
+registerCard("lifelike-roborock-card", "Roborock", "Roborock robot: 2D/3D map, rooms, zones, dock and maintenance.");

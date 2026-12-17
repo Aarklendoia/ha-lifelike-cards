@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/Aarklendoia/ha-roborock-card/compare/v1.0.0...v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* dashboards need type: custom:roborock-card. Programs are now saved as script.roborock_<robot>_<name>, with their settings in a program variable; programs saved by earlier versions no longer show in the card.
+
+### Code Refactoring
+
+* drop the lifelike prefix ([#79](https://github.com/Aarklendoia/ha-roborock-card/issues/79)) ([b3ccb57](https://github.com/Aarklendoia/ha-roborock-card/commit/b3ccb5774d57ad32293c73c6826d2ded3bf110c4)), refs [#78](https://github.com/Aarklendoia/ha-roborock-card/issues/78)
+
 ## [1.0.0](https://github.com/Aarklendoia/ha-roborock-card/compare/v0.16.1...v1.0.0) (2026-12-17)
 
 

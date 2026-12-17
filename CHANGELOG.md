@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/Aarklendoia/ha-roborock-card/compare/v0.16.1...v1.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* the bundle is now ha-roborock-card.js, and the energy card is no longer in it. In HACS, remove Lifelike Cards and install Roborock Card (and Tempo Planner Card or Remi Card if you use them). Custom element names and program script ids are unchanged.
+
+### Code Refactoring
+
+* keep only the Roborock card ([#76](https://github.com/Aarklendoia/ha-roborock-card/issues/76)) ([5b129fb](https://github.com/Aarklendoia/ha-roborock-card/commit/5b129fb4e20fa1b1fd4dfa8d86bcb9a8295d34bb)), refs [#75](https://github.com/Aarklendoia/ha-roborock-card/issues/75)
+
 ## [0.16.1](https://github.com/Aarklendoia/ha-lifelike-cards/compare/v0.16.0...v0.16.1) (2026-12-16)
 
 

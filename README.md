@@ -33,7 +33,7 @@ Add `https://github.com/Aarklendoia/ha-roborock-card` as a custom repository (ty
 Entities are found from the robot alone, whatever their names and your Home Assistant language.
 
 ```yaml
-type: custom:lifelike-roborock-card
+type: custom:roborock-card
 entity: vacuum.my_robot
 image: /local/ha-roborock-card/my-robot.webp
 default_view: 3d
@@ -63,10 +63,10 @@ Routines made in the Roborock app can only be run from Home Assistant: the integ
 The card has its own programs instead. **New program** opens an editor: pick the rooms on the map in cleaning order
 (on the floor shown), name the program, and set what it changes; *Unchanged* keeps the robot's current setting.
 
-Each program is saved as a Home Assistant script, `script.lifelike_<robot>_<name>`, so automations, voice assistants
+Each program is saved as a Home Assistant script, `script.roborock_<robot>_<name>`, so automations, voice assistants
 and other dashboards can run it too. It switches the robot's map when needed, applies the settings, then cleans the
 rooms. Edit or delete it from the card (the pencil next to it), not in the script editor: the card rebuilds the script
-from the `lifelike` variable on every save.
+from the `program` variable on every save.
 
 - Creating, editing and deleting programs takes an administrator account; anyone can run them.
 - Like Home Assistant's script editor, saving rewrites `scripts.yaml` and drops its comments.
@@ -100,10 +100,7 @@ It reads real maps from `dev/local/`, a folder ignored by git, or else the made-
 
 ## Other cards
 
-This repository was **ha-lifelike-cards**, which also held two other cards. They now live on their own, with their history:
+This card used to share its repository with two others. They now live on their own, with their history:
 
 - [**Tempo Planner Card**](https://github.com/Aarklendoia/ha-tempo-planner-card): the house's energy, live, with Tempo Planner;
 - [**Remi Card**](https://github.com/Aarklendoia/ha-remi-card): UrbanHello's Remi sleep trainer.
-
-If you installed Lifelike Cards from HACS, remove it, then install the cards you use: their custom elements keep their names,
-so dashboards need no change.

@@ -9,9 +9,9 @@ const targets = { vacuum: "vacuum.qrevo", floor: "select.map", mode: "select.mod
 const program = { ...emptyProgram(), name: "Après les repas", floor: "Rez-de-chaussée", rooms: [3, 8], repeat: 2, mode: "vac_and_mop", fan_speed: "turbo", water: "low", route: "" };
 
 test("script ids are slugs, unique, under the robot's prefix", () => {
-  assert.equal(programId("vacuum.qrevo", "Après les repas", []), "lifelike_qrevo_apres_les_repas");
-  assert.equal(programId("vacuum.qrevo", "Après les repas", ["script.lifelike_qrevo_apres_les_repas"]), "lifelike_qrevo_apres_les_repas_2");
-  assert.equal(programId("vacuum.qrevo", "!!!", []), "lifelike_qrevo_program");
+  assert.equal(programId("vacuum.qrevo", "Après les repas", []), "roborock_qrevo_apres_les_repas");
+  assert.equal(programId("vacuum.qrevo", "Après les repas", ["script.roborock_qrevo_apres_les_repas"]), "roborock_qrevo_apres_les_repas_2");
+  assert.equal(programId("vacuum.qrevo", "!!!", []), "roborock_qrevo_program");
 });
 
 test("the script switches floors, applies the settings, then cleans the rooms in order", () => {

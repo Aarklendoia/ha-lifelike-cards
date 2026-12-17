@@ -42,7 +42,7 @@ export interface Found {
   roles: Record<string, string>;
   /** Routines created in the Roborock app. */
   programs: string[];
-  /** The card's own programs: scripts named script.lifelike_<robot>_…, see programs.ts. */
+  /** The card's own programs: scripts named script.roborock_<robot>_…, see programs.ts. */
   scripts: string[];
   /** Map images, one per floor, with their calibration (Roborock Custom Map integration). */
   maps: string[];
@@ -50,7 +50,7 @@ export interface Found {
 
 export function findEntities(hass: HomeAssistant, vacuum: string, overrides: Record<string, string> = {}): Found {
   const roles: Record<string, string> = {}, programs: string[] = [], maps: string[] = [], scripts: string[] = [];
-  const own = `script.lifelike_${vacuum.split(".")[1]}_`;
+  const own = `script.roborock_${vacuum.split(".")[1]}_`;
   const device = hass.devices?.[hass.entities?.[vacuum]?.device_id ?? ""];
   const name = device?.name ?? "\0";
   // The dock is a separate device named "<robot> Dock"; the map comes from another integration, under the robot's name.

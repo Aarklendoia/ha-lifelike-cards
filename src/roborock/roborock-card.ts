@@ -43,14 +43,14 @@ const WEAR: [Key, string, number][] = [
 const WEAR_LOW: Record<string, number> = { main_brush: 10, side_brush: 10, filter: 10, sensors: 1, strainer: 1 };
 const PAUSED = new Set(["paused"]);
 // The last 2D/3D choice, per robot, on this device: it applies to every floor and every card of the robot.
-const VIEW_KEY = "lifelike-roborock-card:view:";
-const VIEW_EVENT = "lifelike-roborock-card-view";
+const VIEW_KEY = "roborock-card:view:";
+const VIEW_EVENT = "roborock-card-view";
 function storedView(entity: string) {
   try { return localStorage.getItem(VIEW_KEY + entity) ?? undefined; } catch { return undefined; }
 }
 const WASHING = /washing|wash_the_mop/;
 
-@customElement("lifelike-roborock-card")
+@customElement("roborock-card")
 export class RoborockCard extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @state() private config?: RoborockCardConfig;
@@ -201,7 +201,7 @@ export class RoborockCard extends LitElement {
         frame: (project) => this.placeLabels(project),
       });
     } catch (err) {
-      console.error("lifelike-roborock-card", err);
+      console.error("roborock-card", err);
       this.canvas.remove();
       this.noGl = true;
       return;
@@ -230,7 +230,7 @@ export class RoborockCard extends LitElement {
       this.names = maps.map((m: any) => ({ flag: Number(m.flag), name: m.name || `Map ${m.flag}`, rooms: Object.fromEntries(Object.entries(m.rooms ?? {})) }));
       this.readFloors();
     } catch (err) {
-      console.warn("lifelike-roborock-card: room names unavailable", err);
+      console.warn("roborock-card: room names unavailable", err);
     }
   }
 
@@ -277,7 +277,7 @@ export class RoborockCard extends LitElement {
       this.placeRobot();
       this.syncZones();
     } catch (err) {
-      console.error("lifelike-roborock-card", err);
+      console.error("roborock-card", err);
       // Retried when the image changes next; the map already on screen stays.
       if (!this.map) this.note = { text: this.t("map_failed"), error: true };
     }
@@ -1091,4 +1091,4 @@ function batteryIcon(v: number, charging: boolean) {
   return step >= 100 ? "mdi:battery" : step < 10 ? "mdi:battery-outline" : `mdi:battery-${step}`;
 }
 
-registerCard("lifelike-roborock-card", "Roborock", "Roborock robot: 2D/3D map, rooms, zones, dock and maintenance.");
+registerCard("roborock-card", "Roborock", "Roborock robot: 2D/3D map, rooms, zones, dock and maintenance.");

@@ -1,7 +1,7 @@
 # Lifelike Cards
 
 Home Assistant dashboard cards that look like your actual devices: their real picture, and everything they can do.
-Cards: **Roborock** (designed around a Qrevo Curv 2 Flow) and **Energy** (the house's energy, with Tempo Planner).
+Cards: **Roborock** (designed around a Qrevo Curv 2 Flow), **Energy** (the house's energy, with Tempo Planner) and **Remi** (UrbanHello's sleep trainer).
 
 ## Roborock card
 
@@ -132,6 +132,31 @@ images:               # optional pictures, shown faintly inside the circles
 
 `images` takes `solar`, `grid`, `home`, `battery` and `car`.
 
+## Remi card
+
+<p align="center">
+  <img src="docs/remi-light.png" alt="Remi card, light theme, a blue Remi asleep" width="420">
+  <img src="docs/remi-dark.png" alt="Remi card, dark theme, a yellow Remi" width="420">
+  <img src="docs/remi-phone.png" alt="Remi card on a phone, a red Remi" width="220">
+</p>
+
+For UrbanHello's Remi sleep trainer, through the [UrbanHello Remi (unofficial)](https://github.com/timoa/ha-remi) integration: everything the phone app sets, from Home Assistant.
+
+- **Its face now**, drawn on a night light in your Remi's colour (or your own picture), with the next change: "Next: Wake-up at 6:45". Five buttons change the face right away.
+- **The week at a glance**: a row per night, noon to noon, coloured with the face the Remi shows at each hour: asleep, half awake, awake. Each programme is a dot; a hollow one is switched off. A line marks the time now.
+- **The programmes**: each with its time, name, days and an on/off switch. Tap one to set its name, time, days, face and volume, or delete it; add new ones (a Wednesday nap…). The light level and length of a programme are shown, but only the Remi app can change them.
+- **The settings you touch often**: night light and volume, and under "More settings" the noise alert, the music mode and the clock format. The room's temperature in the corner.
+
+### Configuration
+
+```yaml
+type: custom:lifelike-remi-card
+device: Remi Bedroom   # optional: the Remi's device name or id, when there are several
+name: Bedroom          # optional: the device's name otherwise
+color: blue            # yellow, blue (default), grey or red: the drawing's colour
+image: /local/lifelike-cards/remi.png   # optional: your own picture instead of the drawing
+```
+
 ## Development
 
 ```sh
@@ -143,3 +168,4 @@ npm run typecheck && npm test && npm run build
 It reads real maps from `dev/local/`, a folder ignored by git, or else the made-up home of `dev/demo/` (add `?demo` to force it;
 `node dev/demo/generate.mjs` redraws it). The screenshots above come from that made-up home.
 `dev/energy.html` does the same for the energy card, with a made-up house (`?night`, `?red`, `?dark`, `?lang=fr`, `?user`).
+`dev/remi.html` does it for the Remi card, with a made-up Remi (`?dark`, `?lang=fr`, `?color=yellow`, `?image=<url>`).

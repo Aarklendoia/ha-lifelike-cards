@@ -129,6 +129,13 @@ const en = {
   cfg_default_view: "Initial view",
   cfg_clean_script: "Script for cleaning another floor",
   cfg_position_interval: "Position refresh while cleaning",
+  cfg_programs: "App routines to show (in this order)",
+  cfg_clean_script_variables: "Variables of the floor script",
+  cfg_floor: "Floor name variable",
+  cfg_rooms: "Room list variable",
+  cfg_advanced: "Advanced",
+  cfg_room_icons: "Icon by room name (room: mdi:icon)",
+  cfg_entities: "Forced entities (role: entity)",
 };
 export type Key = keyof typeof en;
 
@@ -261,6 +268,13 @@ const fr: Record<Key, string> = {
   cfg_default_view: "Vue à l'ouverture",
   cfg_clean_script: "Script pour nettoyer un autre étage",
   cfg_position_interval: "Lecture de la position pendant le ménage",
+  cfg_programs: "Routines de l'appli à afficher (dans cet ordre)",
+  cfg_clean_script_variables: "Variables du script d'étage",
+  cfg_floor: "Variable du nom d'étage",
+  cfg_rooms: "Variable de la liste des pièces",
+  cfg_advanced: "Avancé",
+  cfg_room_icons: "Icône par nom de pièce (pièce : mdi:icône)",
+  cfg_entities: "Entités forcées (rôle : entité)",
 };
 
 export const language = (hass?: HomeAssistant) => hass?.locale?.language ?? "en";

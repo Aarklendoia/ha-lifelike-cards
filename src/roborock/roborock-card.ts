@@ -97,6 +97,7 @@ export class RoborockCard extends LitElement {
   }
 
   static getConfigForm() {
+    const t = (k: string) => translate(language((document.querySelector("home-assistant") as any)?.hass), `cfg_${k}` as Key);
     return {
       schema: [
         { name: "entity", required: true, selector: { entity: { domain: "vacuum", integration: "roborock" } } },
@@ -106,8 +107,21 @@ export class RoborockCard extends LitElement {
         { name: "map_height", selector: { number: { min: 260, max: 1000, step: 20, unit_of_measurement: "px" } } },
         { name: "position_interval", selector: { number: { min: 0, max: 60, unit_of_measurement: "s" } } },
         { name: "clean_script", selector: { entity: { domain: "script" } } },
+        {
+          name: "clean_script_variables", type: "expandable", title: t("clean_script_variables"), schema: [
+            { name: "floor", selector: { text: {} } },
+            { name: "rooms", selector: { text: {} } },
+          ],
+        },
+        { name: "programs", selector: { entity: { multiple: true, domain: "button", integration: "roborock" } } },
+        {
+          name: "", type: "expandable", flatten: true, title: t("advanced"), schema: [
+            { name: "room_icons", selector: { object: {} } },
+            { name: "entities", selector: { object: {} } },
+          ],
+        },
       ],
-      computeLabel: (s: { name: string }) => translate(language((document.querySelector("home-assistant") as any)?.hass), `cfg_${s.name}` as Key),
+      computeLabel: (s: { name: string }) => t(s.name),
     };
   }
 
